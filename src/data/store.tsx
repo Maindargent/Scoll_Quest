@@ -1,6 +1,5 @@
 import React, {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -9,11 +8,21 @@ import React, {
   useState,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Account, Comment, Database, Post } from "./types";
-import { EMPTY_DATABASE, newId } from "./types";
+import type {
+  Account,
+  Comment,
+  Database,
+  Evidence,
+  Investigation,
+  PlayerProfile,
+  Post,
+} from "./types";
+import { DEFAULT_PLAYER, EMPTY_DATABASE, newId } from "./types";
 import { SEED_DATABASE } from "./seed";
 
-const STORAGE_KEY = "enquete-sociale:db:v1";
+const STORAGE_KEY = "enquete-sociale:db:v2";
+/** Ancienne clé (avant les enquêtes et les preuves) : relue une seule fois. */
+const LEGACY_STORAGE_KEY = "enquete-sociale:db:v1";
 
 /* ------------------------------------------------------------------ */
 /*  Opérations pures sur la base                                       */
@@ -28,6 +37,13 @@ type Action =
   | { type: "comment/upsert"; comment: Comment }
   | { type: "comment/delete"; id: string }
   | { type: "post/toggleHidden"; id: string }
+  | { type: "investigation/upsert"; investigation: Investigation }
+  | { type: "investigation/delete"; id: string }
+  | { type: "investigation/select"; id: string | null }
+  | { type: "evidence/add"; evidence: Evidence }
+  | { type: "evidence/update"; evidence: Evidence }
+  | { type: "evidence/delete"; id: string }
+  | { type: "player/save"; player: PlayerProfile }
   | { type: "reset"; keepSeed: boolean };
 
 function reducer(state: Database, action: Action): Database {
@@ -51,6 +67,9 @@ function reducer(state: Database, action: Action): Database {
         accounts: state.accounts.filter((a) => a.id !== action.id),
         posts: state.posts.filter((p) => p.accountId !== action.id),
         comments: state.comments.filter((c) => c.accountId !== action.id),
+        evidences: state.evidences.filter(
+          (e) => !(e.kind === "account" && e.refId === action.id),
+        ),
       };
 
     case "post/upsert": {
@@ -68,6 +87,9 @@ function reducer(state: Database, action: Action): Database {
         ...state,
         posts: state.posts.filter((p) => p.id !== action.id),
         comments: state.comments.filter((c) => c.postId !== action.id),
+        evidences: state.evidences.filter(
+          (e) => !(e.kind === "post" && e.refId === action.id),
+        ),
       };
 
     case "comment/upsert": {
@@ -80,13 +102,19 @@ function reducer(state: Database, action: Action): Database {
       };
     }
 
-    case "comment/delete":
+    case "comment/delete": {
+      const removed = new Set([
+        action.id,
+        ...state.comments.filter((c) => c.parentId === action.id).map((c) => c.id),
+      ]);
       return {
         ...state,
-        comments: state.comments.filter(
-          (c) => c.id !== action.id && c.parentId !== action.id,
+        comments: state.comments.filter((c) => !removed.has(c.id)),
+        evidences: state.evidences.filter(
+          (e) => !(e.kind === "comment" && removed.has(e.refId)),
         ),
       };
+    }
 
     case "post/toggleHidden":
       return {
@@ -95,6 +123,48 @@ function reducer(state: Database, action: Action): Database {
           p.id === action.id ? { ...p, hidden: !p.hidden } : p,
         ),
       };
+
+    case "investigation/upsert": {
+      const exists = state.investigations.some((i) => i.id === action.investigation.id);
+      return {
+        ...state,
+        investigations: exists
+          ? state.investigations.map((i) =>
+              i.id === action.investigation.id ? action.investigation : i,
+            )
+          : [...state.investigations, action.investigation],
+      };
+    }
+
+    case "investigation/delete":
+      return {
+        ...state,
+        investigations: state.investigations.filter((i) => i.id !== action.id),
+        posts: state.posts.filter((p) => p.investigationId !== action.id),
+        evidences: state.evidences.filter((e) => e.investigationId !== action.id),
+        currentInvestigationId:
+          state.currentInvestigationId === action.id ? null : state.currentInvestigationId,
+      };
+
+    case "investigation/select":
+      return { ...state, currentInvestigationId: action.id };
+
+    case "evidence/add":
+      return { ...state, evidences: [...state.evidences, action.evidence] };
+
+    case "evidence/update":
+      return {
+        ...state,
+        evidences: state.evidences.map((e) =>
+          e.id === action.evidence.id ? action.evidence : e,
+        ),
+      };
+
+    case "evidence/delete":
+      return { ...state, evidences: state.evidences.filter((e) => e.id !== action.id) };
+
+    case "player/save":
+      return { ...state, player: action.player };
 
     case "reset":
       return action.keepSeed ? SEED_DATABASE : { ...EMPTY_DATABASE };
@@ -119,6 +189,14 @@ type StoreValue = {
   postsOf: (accountId: string) => Post[];
   /** Feed du joueur : posts non masqués, du plus récent au plus ancien */
   feed: Post[];
+  investigationById: (id: string) => Investigation | undefined;
+  /** Enquête en cours, null si le joueur n'en a pas choisi */
+  currentInvestigation: Investigation | undefined;
+  /** Feed de l'enquête en cours (ou le feed complet s'il n'y en a pas) */
+  currentFeed: Post[];
+  evidenceById: (id: string) => Evidence | undefined;
+  /** Une preuve déjà enregistrée pour cette cible, s'il y en a une */
+  evidenceFor: (kind: Evidence["kind"], refId: string) => Evidence | undefined;
   /* Écriture */
   saveAccount: (a: Account) => void;
   deleteAccount: (id: string) => void;
@@ -127,6 +205,13 @@ type StoreValue = {
   saveComment: (c: Comment) => void;
   deleteComment: (id: string) => void;
   toggleHidden: (id: string) => void;
+  saveInvestigation: (i: Investigation) => void;
+  deleteInvestigation: (id: string) => void;
+  selectInvestigation: (id: string | null) => void;
+  addEvidence: (e: Evidence) => void;
+  updateEvidence: (e: Evidence) => void;
+  deleteEvidence: (id: string) => void;
+  savePlayer: (p: PlayerProfile) => void;
   /* Données */
   replaceDatabase: (db: Database) => void;
   resetToSeed: () => void;
@@ -141,6 +226,54 @@ function isDatabase(value: unknown): value is Database {
   return (
     Array.isArray(v.accounts) && Array.isArray(v.posts) && Array.isArray(v.comments)
   );
+}
+
+/** Id de l'enquête de secours créée pour les posts orphelins d'une ancienne base. */
+export const DEFAULT_INVESTIGATION_ID = "i_default";
+
+/**
+ * Complète une base plus ancienne avec les champs apparus depuis.
+ * Les posts antérieurs au découpage en enquêtes (investigationId vide) sont
+ * rattachés à une enquête « Enquête principale », pour qu'ils restent visibles
+ * au lieu de disparaître du feed.
+ */
+export function normalizeDatabase(input: Database): Database {
+  const investigations = input.investigations ?? [];
+  const posts = (input.posts ?? []).map((p) => ({
+    ...p,
+    investigationId: p.investigationId ?? "",
+    hidden: p.hidden ?? false,
+  }));
+
+  const hasOrphans = posts.some((p) => !p.investigationId);
+  const hasFallback = investigations.some((i) => i.id === DEFAULT_INVESTIGATION_ID);
+
+  const nextInvestigations = hasOrphans && !hasFallback
+    ? [
+        ...investigations,
+        {
+          id: DEFAULT_INVESTIGATION_ID,
+          title: "Enquête principale",
+          description: "Publications reprises de la version précédente.",
+          cover: "",
+          createdAt: new Date().toISOString(),
+          completed: false,
+        },
+      ]
+    : investigations;
+
+  return {
+    ...EMPTY_DATABASE,
+    ...input,
+    investigations: nextInvestigations,
+    evidences: input.evidences ?? [],
+    player: input.player ?? DEFAULT_PLAYER,
+    currentInvestigationId: input.currentInvestigationId ?? null,
+    posts: posts.map((p) => ({
+      ...p,
+      investigationId: p.investigationId || DEFAULT_INVESTIGATION_ID,
+    })),
+  };
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -158,7 +291,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (raw) {
           const parsed: unknown = JSON.parse(raw);
           if (isDatabase(parsed)) {
-            dispatch({ type: "load", db: { ...EMPTY_DATABASE, ...parsed } });
+            dispatch({ type: "load", db: normalizeDatabase(parsed) });
+            setReady(true);
+            return;
+          }
+        }
+        /* Base de la version précédente : on la reprend au lieu de repartir de zéro */
+        const legacy = await AsyncStorage.getItem(LEGACY_STORAGE_KEY);
+        if (cancelled) return;
+        if (legacy) {
+          const old: unknown = JSON.parse(legacy);
+          if (isDatabase(old)) {
+            dispatch({ type: "load", db: normalizeDatabase(old) });
             setReady(true);
             return;
           }
@@ -188,6 +332,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreValue>(() => {
     const accountById = (id: string) => db.accounts.find((a) => a.id === id);
+    const investigationById = (id: string) =>
+      db.investigations.find((i) => i.id === id);
+    const currentInvestigation = db.currentInvestigationId
+      ? investigationById(db.currentInvestigationId)
+      : undefined;
+
+    const currentFeed = db.posts
+      .filter((p) => !p.hidden)
+      .filter((p) =>
+        currentInvestigation ? p.investigationId === currentInvestigation.id : true,
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
 
     return {
       db,
@@ -210,6 +366,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .filter((p) => !p.hidden)
         .sort((a, b) => b.date.localeCompare(a.date)),
 
+      investigationById,
+      currentInvestigation,
+      currentFeed,
+      evidenceById: (id: string) => db.evidences.find((e) => e.id === id),
+      evidenceFor: (kind, refId) =>
+        db.evidences.find((e) => e.kind === kind && e.refId === refId),
+
       saveAccount: (account) => dispatch({ type: "account/upsert", account }),
       deleteAccount: (id) => dispatch({ type: "account/delete", id }),
       savePost: (post) => dispatch({ type: "post/upsert", post }),
@@ -217,8 +380,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveComment: (comment) => dispatch({ type: "comment/upsert", comment }),
       deleteComment: (id) => dispatch({ type: "comment/delete", id }),
       toggleHidden: (id) => dispatch({ type: "post/toggleHidden", id }),
+      saveInvestigation: (investigation) =>
+        dispatch({ type: "investigation/upsert", investigation }),
+      deleteInvestigation: (id) => dispatch({ type: "investigation/delete", id }),
+      selectInvestigation: (id) => dispatch({ type: "investigation/select", id }),
+      addEvidence: (evidence) => dispatch({ type: "evidence/add", evidence }),
+      updateEvidence: (evidence) => dispatch({ type: "evidence/update", evidence }),
+      deleteEvidence: (id) => dispatch({ type: "evidence/delete", id }),
+      savePlayer: (player) => dispatch({ type: "player/save", player }),
 
-      replaceDatabase: (next) => dispatch({ type: "load", db: next }),
+      replaceDatabase: (next) => dispatch({ type: "load", db: normalizeDatabase(next) }),
       resetToSeed: () => dispatch({ type: "reset", keepSeed: true }),
       clearAll: () => dispatch({ type: "reset", keepSeed: false }),
     };
@@ -252,10 +423,11 @@ export function blankAccount(): Account {
   };
 }
 
-export function blankPost(accountId: string): Post {
+export function blankPost(accountId: string, investigationId = ""): Post {
   return {
     id: newId("p"),
     accountId,
+    investigationId,
     images: [],
     caption: "",
     location: "",
@@ -277,13 +449,44 @@ export function blankComment(postId: string, accountId: string): Comment {
   };
 }
 
+export function blankInvestigation(): Investigation {
+  return {
+    id: newId("i"),
+    title: "",
+    description: "",
+    cover: "",
+    createdAt: new Date().toISOString(),
+    completed: false,
+  };
+}
+
+export function blankEvidence(
+  kind: Evidence["kind"],
+  refId: string,
+  investigationId: string | null,
+  color: string,
+): Evidence {
+  return {
+    id: newId("e"),
+    kind,
+    refId,
+    investigationId,
+    color,
+    note: "",
+    createdAt: new Date().toISOString(),
+  };
+}
+
 /** Export lisible et stable, pour archiver ou remettre dans le projet. */
 export function serializeDatabase(db: Database): string {
   const sorted: Database = {
-    version: db.version ?? 1,
+    ...db,
+    version: db.version ?? 2,
     accounts: [...db.accounts].sort((a, b) => a.handle.localeCompare(b.handle)),
     posts: [...db.posts].sort((a, b) => a.date.localeCompare(b.date)),
     comments: [...db.comments].sort((a, b) => a.date.localeCompare(b.date)),
+    investigations: [...db.investigations].sort((a, b) => a.title.localeCompare(b.title)),
+    evidences: [...db.evidences].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
   };
   return JSON.stringify(sorted, null, 2);
 }
@@ -294,18 +497,5 @@ export function parseDatabase(raw: string): Database {
   if (!isDatabase(parsed)) {
     throw new Error("Le JSON ne contient pas accounts / posts / comments.");
   }
-  return {
-    version: parsed.version ?? 1,
-    accounts: parsed.accounts,
-    posts: parsed.posts,
-    comments: parsed.comments,
-  };
-}
-
-export function useStoreActions() {
-  const { saveAccount, savePost, saveComment } = useStore();
-  return useCallback(
-    () => ({ saveAccount, savePost, saveComment }),
-    [saveAccount, savePost, saveComment],
-  );
+  return normalizeDatabase(parsed);
 }

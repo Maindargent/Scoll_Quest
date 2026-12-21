@@ -1,6 +1,6 @@
 /**
  * Modèle de données de l'enquête.
- * Tout le jeu (feed, profils, messages) se lit dans ces trois collections.
+ * Tout le jeu (feed, profils, preuves) se lit dans ces collections.
  */
 
 export type Account = {
@@ -23,6 +23,8 @@ export type Post = {
   id: string;
   /** Id du compte auteur */
   accountId: string;
+  /** Enquête à laquelle appartient ce post */
+  investigationId: string;
   /** 1 à 10 images : clés du manifeste ou URL http(s) */
   images: string[];
   caption: string;
@@ -46,19 +48,96 @@ export type Comment = {
   parentId: string | null;
 };
 
+/** Une enquête : un fil thématique avec son propre feed. */
+export type Investigation = {
+  id: string;
+  title: string;
+  /** Une ligne d'accroche affichée sous le titre */
+  description: string;
+  /** Clé d'image ou URL pour la vignette (facultatif) */
+  cover: string;
+  createdAt: string;
+  /** Enquête résolue : elle reste consultable mais n'est plus « en cours » */
+  completed: boolean;
+};
+
+/** Nature de ce que le joueur met dans ses pièces à conviction. */
+export type EvidenceKind = "post" | "comment" | "account";
+
+/**
+ * Une preuve enregistrée par le joueur : un post, un commentaire ou un profil,
+ * assorti d'une couleur de classement et d'une note expliquant le pourquoi.
+ */
+export type Evidence = {
+  id: string;
+  kind: EvidenceKind;
+  /** Id du post, du commentaire ou du compte visé */
+  refId: string;
+  investigationId: string | null;
+  /** Couleur de classement, valeur hexadécimale */
+  color: string;
+  /** Pourquoi cette pièce compte */
+  note: string;
+  createdAt: string;
+};
+
+/** Le profil du joueur, tel qu'il apparaît dans l'onglet Profil. */
+export type PlayerProfile = {
+  name: string;
+  handle: string;
+  avatar: string;
+  bio: string;
+  /** Rôle affiché sous le nom */
+  role: string;
+};
+
 export type Database = {
   version: number;
   accounts: Account[];
   posts: Post[];
   comments: Comment[];
+  investigations: Investigation[];
+  evidences: Evidence[];
+  player: PlayerProfile;
+  /** Enquête sélectionnée par le joueur, null s'il est sur l'accueil */
+  currentInvestigationId: string | null;
+};
+
+export const DEFAULT_PLAYER: PlayerProfile = {
+  name: "Inspecteur",
+  handle: "inspecteur",
+  avatar: "",
+  bio: "Chargé de l'enquête. Je note tout ce que je trouve.",
+  role: "Enquêteur",
 };
 
 export const EMPTY_DATABASE: Database = {
-  version: 1,
+  version: 2,
   accounts: [],
   posts: [],
   comments: [],
+  investigations: [],
+  evidences: [],
+  player: DEFAULT_PLAYER,
+  currentInvestigationId: null,
 };
+
+/** Palette de classement des preuves : un code couleur lisible de tous. */
+export const EVIDENCE_COLORS: { id: string; value: string; label: string }[] = [
+  { id: "rouge", value: "#ef4444", label: "Rouge" },
+  { id: "orange", value: "#f59e0b", label: "Orange" },
+  { id: "jaune", value: "#eab308", label: "Jaune" },
+  { id: "vert", value: "#22c55e", label: "Vert" },
+  { id: "bleu", value: "#3b82f6", label: "Bleu" },
+  { id: "violet", value: "#a855f7", label: "Violet" },
+];
+
+/** Libellé court d'un type de preuve, pour les listes et les filtres. */
+export const EVIDENCE_KINDS: { id: EvidenceKind; label: string; plural: string }[] = [
+  { id: "post", label: "Publication", plural: "Publications" },
+  { id: "comment", label: "Commentaire", plural: "Commentaires" },
+  { id: "account", label: "Profil", plural: "Profils" },
+];
 
 /** Identifiant court, lisible, stable : "p_xxx" */
 export function newId(prefix: string): string {

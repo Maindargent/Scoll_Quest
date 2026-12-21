@@ -6,7 +6,7 @@ import type { Database } from "./types";
  * (onglet « Données » -> « Vider la base »).
  */
 export const SEED_DATABASE: Database = {
-  version: 1,
+  version: 2,
   accounts: [
     {
       id: "a_camille",
@@ -57,10 +57,29 @@ export const SEED_DATABASE: Database = {
       verified: false,
     },
   ],
+  investigations: [
+    {
+      id: "i_quai",
+      title: "Le quai 7",
+      description: "Des lumières s'allument la nuit dans un hangar censé être vide.",
+      cover: "demo_quai",
+      createdAt: "2026-03-10T09:00:00.000Z",
+      completed: false,
+    },
+    {
+      id: "i_sofa",
+      title: "La disparition de Sofia",
+      description: "Elle a écrit son dernier post le 14. Personne ne l'a revue.",
+      cover: "demo_toit",
+      createdAt: "2026-03-11T09:00:00.000Z",
+      completed: false,
+    },
+  ],
   posts: [
     {
       id: "p_quai",
       accountId: "a_camille",
+      investigationId: "i_quai",
       images: ["demo_quai"],
       caption:
         "Quai 7, 4h12. Les grues dorment, les conteneurs non. Personne ne m'a crue quand j'ai dit qu'il y avait de la lumière dans le bureau du fond. #quai7 #nuit",
@@ -72,6 +91,7 @@ export const SEED_DATABASE: Database = {
     {
       id: "p_fenetre",
       accountId: "a_leo",
+      investigationId: "i_quai",
       images: ["demo_fenetre"],
       caption:
         "Fenêtre allumée au troisième étage, hangar B. Le gardien dit qu'il n'y a plus d'électricité depuis janvier. Alors qui paie la facture ?",
@@ -83,6 +103,7 @@ export const SEED_DATABASE: Database = {
     {
       id: "p_toit",
       accountId: "a_nina",
+      investigationId: "i_sofa",
       images: ["demo_toit", "demo_quai"],
       caption:
         "Deux semaines que je tourne autour de cette histoire. Ce soir, quelqu'un m'a laissé un message sur le pare-brise. Je crois que j'ai touché quelque chose. #enquete",
@@ -130,4 +151,23 @@ export const SEED_DATABASE: Database = {
       parentId: null,
     },
   ],
+  evidences: [
+    {
+      id: "e_1",
+      kind: "comment",
+      refId: "c_1",
+      investigationId: "i_quai",
+      color: "#ef4444",
+      note: "La lumière s'éteint à 4h30 pile : quelqu'un coupe le courant, ce n'est pas une panne.",
+      createdAt: "2026-03-12T09:00:00.000Z",
+    },
+  ],
+  player: {
+    name: "Inspecteur",
+    handle: "inspecteur",
+    avatar: "",
+    bio: "Chargé de l'enquête. Je note tout ce que je trouve.",
+    role: "Enquêteur",
+  },
+  currentInvestigationId: null,
 };

@@ -22,6 +22,9 @@ type MediaProps = {
    *  donnée explicitement : aspectRatio n'est pas fiable dans une liste
    *  horizontale sur le web. */
   style?: StyleProp<ViewStyle>;
+  /** "cover" (défaut) remplit le cadre quitte à rogner, "contain" montre
+   *  l'image entière dans le cadre. */
+  resizeMode?: "cover" | "contain" | "stretch";
 };
 
 /**
@@ -29,7 +32,7 @@ type MediaProps = {
  * un cartouche de remplacement est dessiné : le feed reste lisible
  * même sans images, ce qui est pratique pendant l'écriture.
  */
-export function Media({ source, fallbackLabel, style }: MediaProps) {
+export function Media({ source, fallbackLabel, style, resizeMode = "cover" }: MediaProps) {
   const resolved = resolveImage(source);
 
   if (resolved) {
@@ -37,7 +40,7 @@ export function Media({ source, fallbackLabel, style }: MediaProps) {
       <Image
         source={resolved}
         style={[{ width: "100%" }, style as StyleProp<ImageStyle>]}
-        resizeMode="cover"
+        resizeMode={resizeMode}
       />
     );
   }

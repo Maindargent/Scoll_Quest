@@ -1,10 +1,22 @@
 import React from "react";
 import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import { ColorValue, Text } from "react-native";
 import { colors } from "../../src/theme";
 
-function TabIcon({ label, focused }: { label: string; focused: boolean }) {
-  return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.45 }}>{label}</Text>;
+function TabIcon({
+  label,
+  focused,
+  color,
+}: {
+  label: string;
+  focused: boolean;
+  color: ColorValue;
+}) {
+  return (
+    <Text style={{ fontSize: 20, lineHeight: 24, color, opacity: focused ? 1 : 0.75 }}>
+      {label}
+    </Text>
+  );
 }
 
 export default function TabsLayout() {
@@ -15,35 +27,55 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.bg,
           borderTopColor: colors.border,
-          height: 58,
-          paddingBottom: 6,
+          height: 62,
+          paddingTop: 6,
+          paddingBottom: 8,
         },
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
+        tabBarLabelStyle: { fontSize: 10, fontWeight: "600" },
         tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.faint,
+        tabBarInactiveTintColor: colors.muted,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: "Accueil",
-          tabBarIcon: ({ focused }) => <TabIcon label="🏠" focused={focused} />,
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon label="⌂" focused={focused} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
-        name="search"
+        name="evidence"
         options={{
-          title: "Recherche",
-          tabBarIcon: ({ focused }) => <TabIcon label="🔍" focused={focused} />,
+          title: "Preuves",
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon label="⚑" focused={focused} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profil",
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon label="◉" focused={focused} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="studio"
         options={{
           title: "Studio",
-          tabBarIcon: ({ focused }) => <TabIcon label="✎" focused={focused} />,
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon label="✎" focused={focused} color={color} />
+          ),
         }}
       />
+      {/* Écrans hors barre d'onglets : la barre reste visible pendant la lecture */}
+      <Tabs.Screen name="search" options={{ href: null }} />
+      <Tabs.Screen name="investigation/[id]" options={{ href: null }} />
     </Tabs>
   );
 }

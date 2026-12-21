@@ -5,6 +5,7 @@ import { useStore } from "../../src/data/store";
 import { Avatar } from "../../src/components/Avatar";
 import { Media } from "../../src/components/Media";
 import { Button, EmptyState } from "../../src/components/ui";
+import { EvidenceButton } from "../../src/components/EvidencePicker";
 import { colors, spacing } from "../../src/theme";
 import { formatCount } from "../../src/format";
 
@@ -83,6 +84,14 @@ export default function ProfileScreen() {
                 variant="ghost"
                 onPress={() => undefined}
                 style={{ flex: 1 }}
+              />
+            </View>
+
+            <View style={{ marginTop: spacing.sm }}>
+              <EvidenceButton
+                kind="account"
+                refId={account.id}
+                targetLabel={`@${account.handle}`}
               />
             </View>
           </View>

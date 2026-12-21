@@ -120,6 +120,35 @@ export default function StudioPostScreen() {
 
       <SectionTitle>Contenu</SectionTitle>
 
+      <Text style={styles.label}>Enquête</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
+        <Pressable
+          onPress={() => patch({ investigationId: "" })}
+          style={[styles.chip, !draft.investigationId && styles.chipActive]}
+        >
+          <Text style={[styles.chipText, !draft.investigationId && { color: "#fff" }]}>
+            aucune
+          </Text>
+        </Pressable>
+        {db.investigations.map((inv) => (
+          <Pressable
+            key={inv.id}
+            onPress={() => patch({ investigationId: inv.id })}
+            style={[styles.chip, draft.investigationId === inv.id && styles.chipActive]}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                draft.investigationId === inv.id && { color: "#fff" },
+              ]}
+              numberOfLines={1}
+            >
+              {inv.title || "(sans titre)"}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
       <Text style={styles.label}>Auteur</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
         {db.accounts.map((a) => (

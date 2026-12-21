@@ -32,16 +32,36 @@ un simulateur.
 
 | Écran | Rôle |
 |---|---|
-| `app/(tabs)/index.tsx` | Le feed : posts du plus récent au plus ancien |
+| `app/(tabs)/index.tsx` | Accueil : enquête en cours + liste des enquêtes |
+| `app/investigation/[id].tsx` | Le feed d'une enquête (le doom scrolling) |
+| `app/(tabs)/evidence.tsx` | **Preuves** : pièces à conviction, filtres, notes |
+| `app/(tabs)/profile.tsx` | **Profil du joueur**, éditable |
 | `app/(tabs)/search.tsx` | Recherche comptes / mots / lieux |
-| `app/(tabs)/studio.tsx` | **Mode édition** : posts, comptes, données |
+| `app/(tabs)/studio.tsx` | **Mode édition** : posts, enquêtes, comptes, données |
 | `app/post/[id].tsx` | Un post en détail avec ses commentaires |
-| `app/profile/[handle].tsx` | Profil public et grille de publications |
-| `app/studio/post/[id].tsx` | Édite un post et ses commentaires |
+| `app/profile/[handle].tsx` | Profil d'un faux compte et sa grille de posts |
+| `app/studio/post/[id].tsx` | Édite un post, son enquête et ses commentaires |
 | `app/studio/account/[id].tsx` | Édite un compte |
+| `app/studio/investigation/[id].tsx` | Édite une enquête (titre, accroche, vignette) |
 
-Le studio n'est pas accessible au joueur : pour le publier, retire l'onglet `studio`
+Le studio n'est pas accessible au joueur : pour publier, retire l'onglet `studio`
 de `app/(tabs)/_layout.tsx`.
+
+## Le logo et la navigation
+
+Le logo (une molette de souris avec deux chevrons, dessiné en `ScrollLogo.tsx`)
+est le bouton d'accueil : il ouvre l'enquête en cours si le joueur en a une,
+sinon la liste des enquêtes. Sur le feed de l'enquête en cours, il ouvre la liste.
+Il est présent en haut de l'accueil et dans l'en-tête du feed d'enquête.
+
+## Les preuves (pièces à conviction)
+
+Sur un post, un commentaire ou un profil, le bouton drapeau ⚑ ouvre une fenêtre
+pour enregistrer l'élément comme preuve : une **couleur** de classement (rouge,
+orange, jaune, vert, bleu, violet) et une **note** expliquant pourquoi la pièce
+compte. L'onglet Preuves liste tout, filtrable par type et par couleur, et chaque
+preuve mène à l'élément d'origine. Une preuve déjà enregistrée se modifie en
+recliquant sur son drapeau, qui prend alors la couleur choisie.
 
 ## Ajouter des images
 

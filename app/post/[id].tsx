@@ -26,6 +26,9 @@ export default function PostScreen() {
   const comments = useMemo(() => (post ? commentsOf(post.id) : []), [post, commentsOf]);
   const [draft, setDraft] = useState("");
   const [asAccountId, setAsAccountId] = useState<string>(db.accounts[0]?.id ?? "");
+  /* La base arrive après le premier rendu : on retombe sur le premier compte
+     tant que l'état local est vide, sinon l'en-tête affiche « @— ». */
+  const effectiveAccountId = asAccountId || db.accounts[0]?.id || "";
 
   const author = post ? accountById(post.accountId) : undefined;
 
@@ -34,11 +37,11 @@ export default function PostScreen() {
 
   const send = () => {
     const text = draft.trim();
-    if (!post || !text || !asAccountId) return;
+    if (!post || !text || !effectiveAccountId) return;
     const c: Comment = {
       id: `c_${Date.now().toString(36)}`,
       postId: post.id,
-      accountId: asAccountId,
+      accountId: effectiveAccountId,
       text,
       date: new Date().toISOString(),
       likes: 0,
@@ -66,11 +69,11 @@ export default function PostScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <PostCard
           post={post}
+          inlineComments={false}
           onPressAuthor={(accountId) => {
             const acc = accountById(accountId);
             if (acc) router.push(`/profile/${acc.handle}`);
           }}
-          onPressComment={() => undefined}
           onPressHashtag={(tag) => router.push(`/search?q=${encodeURIComponent("#" + tag)}`)}
           onPressMention={(handle) => router.push(`/profile/${handle}`)}
         />
@@ -131,13 +134,13 @@ export default function PostScreen() {
           <Pressable
             style={styles.asRow}
             onPress={() => {
-              const idx = db.accounts.findIndex((a) => a.id === asAccountId);
+              const idx = db.accounts.findIndex((a) => a.id === effectiveAccountId);
               const next = db.accounts[(idx + 1) % db.accounts.length];
               setAsAccountId(next.id);
             }}
           >
             <Text style={styles.asLabel}>
-              en tant que @{accountById(asAccountId)?.handle ?? "—"}
+              en tant que @{accountById(effectiveAccountId)?.handle ?? "—"}
             </Text>
             <Text style={styles.asHint}>changer</Text>
           </Pressable>

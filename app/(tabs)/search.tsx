@@ -6,6 +6,7 @@ import { useStore } from "../../src/data/store";
 import { Avatar } from "../../src/components/Avatar";
 import { Media } from "../../src/components/Media";
 import { Field, EmptyState, SectionTitle } from "../../src/components/ui";
+import { HomeLogoButton } from "../../src/components/HomeLogoButton";
 import { colors, spacing } from "../../src/theme";
 import { stripPunctuation } from "../../src/format";
 
@@ -41,6 +42,10 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + spacing.sm }]}>
+      <View style={styles.topBar}>
+        <HomeLogoButton size={24} />
+        <Text style={styles.topBarTitle}>Recherche</Text>
+      </View>
       <View style={styles.searchBar}>
         <Field
           placeholder="Rechercher un compte, un mot, un lieu…"
@@ -107,6 +112,14 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  topBarTitle: { color: colors.text, fontSize: 20, fontWeight: "800" },
   searchBar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   row: {
     flexDirection: "row",
