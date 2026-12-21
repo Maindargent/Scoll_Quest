@@ -1,0 +1,8 @@
+# Jay
+Jay/
+node_modules/
+dist/
+dist-electron/
+build/
+out/
+.DS_Store

@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Enquête Sociale",
+    "slug": "enquete-sociale",
+    "scheme": "enquete",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#000000"
+    },
+    "assetBundlePatterns": ["assets/**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.enquete.sociale"
+    },
+    "android": {
+      "package": "com.enquete.sociale",
+      "adaptiveIcon": {
+        "backgroundColor": "#000000"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router"]
+  }
+}
