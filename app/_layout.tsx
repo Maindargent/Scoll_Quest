@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StoreProvider } from "../src/data/store";
 import { HomeLogoButton, HOME_LOGO_SIZE } from "../src/components/HomeLogoButton";
 import { BackToEvidenceButton } from "../src/components/BackToEvidenceButton";
+import { BottomNav } from "../src/components/BottomNav";
 import { colors } from "../src/theme";
 
 /**
@@ -54,29 +55,36 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.bg },
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: "700" },
-            /* Logo d'accueil en haut à gauche de tous les écrans de la pile */
-            headerLeft: () => <HeaderLeftHome />,
-            headerRight: () => <HeaderRightEvidence />,
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="post/[id]" options={{ title: "Publication" }} />
-          <Stack.Screen name="profile/[handle]" options={{ title: "" }} />
-          <Stack.Screen name="profile/[handle]/follow" options={{ title: "" }} />
-          <Stack.Screen name="studio/post/[id]" options={{ title: "Éditer un post" }} />
-          <Stack.Screen name="studio/comment/[id]" options={{ title: "Commentaire" }} />
-          <Stack.Screen name="studio/account/[id]" options={{ title: "Compte" }} />
-          <Stack.Screen
-            name="studio/investigation/[id]"
-            options={{ title: "Éditer une enquête" }}
-          />
-        </Stack>
+        {/* La barre de navigation est posée UNE fois ici, sous la pile :
+            elle reste au même endroit sur tous les écrans, onglets compris. */}
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <View style={{ flex: 1 }}>
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: colors.bg },
+                headerTintColor: colors.text,
+                headerTitleStyle: { fontWeight: "700" },
+                /* Logo d'accueil en haut à gauche de tous les écrans de la pile */
+                headerLeft: () => <HeaderLeftHome />,
+                headerRight: () => <HeaderRightEvidence />,
+                contentStyle: { backgroundColor: colors.bg },
+              }}
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="post/[id]" options={{ title: "Publication" }} />
+              <Stack.Screen name="profile/[handle]" options={{ title: "" }} />
+              <Stack.Screen name="profile/[handle]/follow" options={{ title: "" }} />
+              <Stack.Screen name="studio/post/[id]" options={{ title: "Éditer un post" }} />
+              <Stack.Screen name="studio/comment/[id]" options={{ title: "Commentaire" }} />
+              <Stack.Screen name="studio/account/[id]" options={{ title: "Compte" }} />
+              <Stack.Screen
+                name="studio/investigation/[id]"
+                options={{ title: "Éditer une enquête" }}
+              />
+            </Stack>
+          </View>
+          <BottomNav />
+        </View>
       </StoreProvider>
     </SafeAreaProvider>
   );

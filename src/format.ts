@@ -115,8 +115,17 @@ export function stripPunctuation(s: string): string {
     .toLowerCase();
 }
 
+/** Identifiants des comptes qui ont aimé un post, en tableau sûr : une base
+ *  abîmée peut porter autre chose qu'une liste (chaîne, null), on ne garde
+ *  que les identifiants valides. */
+export function likedByIds(post: { likedBy?: unknown }): string[] {
+  return Array.isArray(post.likedBy)
+    ? post.likedBy.filter((id): id is string => typeof id === "string" && id.length > 0)
+    : [];
+}
+
 /** Nombre effectif de likes d'un post : valeur de départ (seed ou studio)
  *  plus les j'aime posés en jeu (likedBy). */
-export function effectiveLikes(post: { likes: number; likedBy?: string[] }): number {
-  return post.likes + (post.likedBy?.length ?? 0);
+export function effectiveLikes(post: { likes: number; likedBy?: unknown }): number {
+  return post.likes + likedByIds(post).length;
 }

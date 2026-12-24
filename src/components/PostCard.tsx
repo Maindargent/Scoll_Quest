@@ -7,6 +7,7 @@ import { useStore } from "../data/store";
 import { Avatar } from "./Avatar";
 import { Carousel } from "./Carousel";
 import { EvidenceButton } from "./EvidencePicker";
+import { LikesSheet } from "./LikesSheet";
 import { Field, Button } from "./ui";
 import { formatCount, timeAgo, tokenizeCaption, dateTime, effectiveLikes } from "../format";
 
@@ -75,6 +76,7 @@ export function PostCard({
   const liked = hasLiked(post.id);
   const [expanded, setExpanded] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [likesOpen, setLikesOpen] = useState(false);
   const [draft, setDraft] = useState("");
 
   const author = accountById(post.accountId);
@@ -167,9 +169,16 @@ export function PostCard({
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.likes}>
-          {formatCount(effectiveLikes(post))} J'aime
-        </Text>
+        <Pressable
+          onPress={() => setLikesOpen(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${formatCount(effectiveLikes(post))} j'aime, voir les comptes`}
+        >
+          <Text style={styles.likes}>
+            {formatCount(effectiveLikes(post))} J'aime
+          </Text>
+        </Pressable>
 
         <Text style={styles.caption}>
           <Text style={styles.captionHandle} onPress={() => author && openProfile(author.id)}>
@@ -317,6 +326,8 @@ export function PostCard({
 
         <Text style={styles.date}>{dateTime(post.date)}</Text>
       </View>
+
+      <LikesSheet post={likesOpen ? post : null} onClose={() => setLikesOpen(false)} />
     </View>
   );
 }

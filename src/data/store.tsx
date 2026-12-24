@@ -19,6 +19,7 @@ import type {
 } from "./types";
 import { DEFAULT_PLAYER, EMPTY_DATABASE, newId } from "./types";
 import { DEMO_PACK, SEED_DATABASE, type DemoPack } from "./seed";
+import { likedByIds } from "../format";
 
 const STORAGE_KEY = "enquete-sociale:db:v2";
 /** Ancienne clé (avant les enquêtes et les preuves) : relue une seule fois. */
@@ -229,7 +230,9 @@ function reducer(state: Database, action: Action): Database {
     case "post/toggleLike": {
       const post = state.posts.find((p) => p.id === action.postId);
       if (!post || action.accountId === post.accountId) return state;
-      const set = new Set(post.likedBy ?? []);
+      /* Liste relue en tableau : une valeur abîmée ne doit pas être
+         découpée caractère par caractère. */
+      const set = new Set(Array.isArray(post.likedBy) ? post.likedBy : []);
       if (set.has(action.accountId)) set.delete(action.accountId);
       else set.add(action.accountId);
       return {
@@ -397,7 +400,17 @@ export function normalizeDatabase(input: Database): Database {
     /* Le masquage d'un post n'existe plus : une ancienne base qui en porte
        encore le champ est simplement lue sans lui. */
     const { hidden: _hidden, ...rest } = p as Post & { hidden?: boolean };
-    return { ...rest, investigationId: rest.investigationId ?? "" };
+    /* likedBy ne garde que des identifiants de comptes qui existent : une
+       valeur abîmée (chaîne "undefined", compte supprimé) est écartée au lieu
+       de fausser la liste des j'aime et le compteur. */
+    const likedBy = (Array.isArray(rest.likedBy) ? rest.likedBy : []).filter(
+      (id): id is string => typeof id === "string" && known.has(id),
+    );
+    return {
+      ...rest,
+      investigationId: rest.investigationId ?? "",
+      ...(likedBy.length > 0 ? { likedBy } : { likedBy: undefined }),
+    };
   });
 
   const hasOrphans = posts.some((p) => !p.investigationId);
@@ -586,7 +599,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       hasLiked: (postId: string) => {
         const post = db.posts.find((p) => p.id === postId);
         const me = actingId || db.accounts[0]?.id;
-        return !!post && !!me && (post.likedBy ?? []).includes(me);
+        return !!post && !!me && likedByIds(post).includes(me);
       },
       toggleLike: (postId: string) => {
         const me = actingId || db.accounts[0]?.id;
