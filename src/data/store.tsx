@@ -18,7 +18,7 @@ import type {
   Post,
 } from "./types";
 import { DEFAULT_PLAYER, EMPTY_DATABASE, newId } from "./types";
-import { SEED_DATABASE } from "./seed";
+import { DEMO_PACK, SEED_DATABASE, type DemoPack } from "./seed";
 
 const STORAGE_KEY = "enquete-sociale:db:v2";
 /** Ancienne clé (avant les enquêtes et les preuves) : relue une seule fois. */
@@ -37,6 +37,9 @@ type Action =
   | { type: "comment/upsert"; comment: Comment }
   | { type: "comment/delete"; id: string }
   | { type: "post/toggleHidden"; id: string }
+  | { type: "post/toggleLike"; postId: string; accountId: string }
+  | { type: "follow/toggle"; accountId: string; targetId: string }
+  | { type: "demo/apply"; pack: DemoPack }
   | { type: "investigation/upsert"; investigation: Investigation }
   | { type: "investigation/delete"; id: string }
   | { type: "investigation/select"; id: string | null }
@@ -46,25 +49,86 @@ type Action =
   | { type: "player/save"; player: PlayerProfile }
   | { type: "reset"; keepSeed: boolean };
 
+/* ------------------------------------------------------------------ */
+/*  Point de départ des compteurs                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Gèle, pour un compte qui entre dans l'app, le nombre affiché au départ et
+ * le graphe d'abonnements de référence. Les liens déjà présents ne sont donc
+ * jamais comptés comme des abonnés « gagnés pendant la partie » : seul le
+ * delta entre `followingIds` et `baseFollowingIds` vient bouger le compteur.
+ */
+function freezeFollowBaselines(a: Account): Account {
+  const followers = a.followers ?? 0;
+  const following = a.following ?? 0;
+  const followingIds = [...(a.followingIds ?? [])];
+  return {
+    ...a,
+    followers,
+    following,
+    followingIds,
+    /* Un point de départ déjà figé (base relue depuis le stockage local) est
+       CONSERVÉ : sinon chaque rechargement effacerait les abonnés gagnés. */
+    baseFollowers: a.baseFollowers ?? followers,
+    baseFollowing: a.baseFollowing ?? following,
+    baseFollowingIds: a.baseFollowingIds ?? followingIds,
+  };
+}
+
+/**
+ * Remplace un compte par une version venue du studio ou du pack démo, en
+ * conservant son point de départ. Exception : si l'auteur vient de retaper un
+ * nombre d'abonnés, c'est le nouveau départ, donc on re-gèle la référence.
+ */
+function withFollowBaselines(existing: Account | undefined, incoming: Account): Account {
+  const followers = incoming.followers ?? 0;
+  const following = incoming.following ?? 0;
+  const editedCounts =
+    !!existing &&
+    (followers !== (existing.followers ?? 0) || following !== (existing.following ?? 0));
+
+  if (!existing || editedCounts) return freezeFollowBaselines(incoming);
+
+  return {
+    ...incoming,
+    followers,
+    following,
+    followingIds: [...(incoming.followingIds ?? [])],
+    baseFollowers: existing.baseFollowers ?? existing.followers ?? 0,
+    baseFollowing: existing.baseFollowing ?? existing.following ?? 0,
+    baseFollowingIds: existing.baseFollowingIds ?? [...(existing.followingIds ?? [])],
+  };
+}
+
 function reducer(state: Database, action: Action): Database {
   switch (action.type) {
     case "load":
-      return action.db;
+      /* Normalisé à l'entrée : c'est ici que chaque compte hérite de son
+         point de départ, y compris un jeu de démonstration tout neuf. */
+      return normalizeDatabase(action.db);
 
     case "account/upsert": {
-      const exists = state.accounts.some((a) => a.id === action.account.id);
+      const existing = state.accounts.find((a) => a.id === action.account.id);
+      const next = withFollowBaselines(existing, action.account);
       return {
         ...state,
-        accounts: exists
-          ? state.accounts.map((a) => (a.id === action.account.id ? action.account : a))
-          : [...state.accounts, action.account],
+        accounts: existing
+          ? state.accounts.map((a) => (a.id === action.account.id ? next : a))
+          : [...state.accounts, next],
       };
     }
 
     case "account/delete":
       return {
         ...state,
-        accounts: state.accounts.filter((a) => a.id !== action.id),
+        accounts: state.accounts
+          .filter((a) => a.id !== action.id)
+          .map((a) =>
+            (a.followingIds ?? []).includes(action.id)
+              ? { ...a, followingIds: a.followingIds.filter((x) => x !== action.id) }
+              : a,
+          ),
         posts: state.posts.filter((p) => p.accountId !== action.id),
         comments: state.comments.filter((c) => c.accountId !== action.id),
         evidences: state.evidences.filter(
@@ -116,6 +180,50 @@ function reducer(state: Database, action: Action): Database {
       };
     }
 
+    case "follow/toggle": {
+      if (action.accountId === action.targetId) return state;
+      return {
+        ...state,
+        accounts: state.accounts.map((a) => {
+          if (a.id !== action.accountId) return a;
+          const list = a.followingIds ?? [];
+          const next = list.includes(action.targetId)
+            ? list.filter((x) => x !== action.targetId)
+            : [...list, action.targetId];
+          return { ...a, followingIds: next };
+        }),
+      };
+    }
+
+    case "demo/apply": {
+      /* Ajoute le pack à la base sans rien remplacer, sauf les entrées du
+         même id, qui se substituent à l'ancienne. */
+      const accounts = [...state.accounts];
+      for (const incoming of action.pack.accounts) {
+        const at = accounts.findIndex((a) => a.id === incoming.id);
+        /* Le pack ne doit pas effacer le point de départ d'un compte déjà
+           présent : sinon ses liens existants passeraient pour des abonnés
+           gagnés en jeu et le compteur sauterait de plusieurs centaines. */
+        const merged = withFollowBaselines(at >= 0 ? accounts[at] : undefined, incoming);
+        if (at >= 0) accounts[at] = merged;
+        else accounts.push(merged);
+      }
+      const posts = [...state.posts];
+      for (const incoming of action.pack.posts) {
+        const at = posts.findIndex((p) => p.id === incoming.id);
+        if (at >= 0) posts[at] = incoming;
+        else posts.push(incoming);
+      }
+      const comments = [...state.comments];
+      for (const incoming of action.pack.comments) {
+        const at = comments.findIndex((c) => c.id === incoming.id);
+        if (at >= 0) comments[at] = incoming;
+        else comments.push(incoming);
+      }
+      /* Les compte-sa-tête deviennent obsolètes : le graphe fait foi. */
+      return { ...state, accounts, posts, comments };
+    }
+
     case "post/toggleHidden":
       return {
         ...state,
@@ -123,6 +231,23 @@ function reducer(state: Database, action: Action): Database {
           p.id === action.id ? { ...p, hidden: !p.hidden } : p,
         ),
       };
+
+    /* J'aime en jeu : le compte de départ (seed/studio) reste intact, la
+       liste likedBy porte l'état réel. Le même compte relançant l'action
+       retire son like. */
+    case "post/toggleLike": {
+      const post = state.posts.find((p) => p.id === action.postId);
+      if (!post || action.accountId === post.accountId) return state;
+      const set = new Set(post.likedBy ?? []);
+      if (set.has(action.accountId)) set.delete(action.accountId);
+      else set.add(action.accountId);
+      return {
+        ...state,
+        posts: state.posts.map((p) =>
+          p.id === action.postId ? { ...p, likedBy: [...set] } : p,
+        ),
+      };
+    }
 
     case "investigation/upsert": {
       const exists = state.investigations.some((i) => i.id === action.investigation.id);
@@ -185,6 +310,8 @@ type StoreValue = {
   accountById: (id: string) => Account | undefined;
   accountByHandle: (handle: string) => Account | undefined;
   postById: (id: string) => Post | undefined;
+  /** Un commentaire du même écran, utile aux éditeurs du studio */
+  commentById: (id: string) => Comment | undefined;
   commentsOf: (postId: string) => Comment[];
   postsOf: (accountId: string) => Post[];
   /** Feed du joueur : posts non masqués, du plus récent au plus ancien */
@@ -197,6 +324,26 @@ type StoreValue = {
   evidenceById: (id: string) => Evidence | undefined;
   /** Une preuve déjà enregistrée pour cette cible, s'il y en a une */
   evidenceFor: (kind: Evidence["kind"], refId: string) => Evidence | undefined;
+  /* Abonnements (graphe followingIds) */
+  /** Comptes suivis par ce compte */
+  followingOf: (accountId: string) => Account[];
+  /** Comptes qui suivent ce compte */
+  followersOf: (accountId: string) => Account[];
+  /** Nombre affiché : issu du graphe, sinon du champ saisi dans le studio */
+  followerCountOf: (accountId: string) => number;
+  followingCountOf: (accountId: string) => number;
+  isFollowing: (accountId: string, targetId: string) => boolean;
+  toggleFollow: (accountId: string, targetId: string) => void;
+  /* J'aime (persistants en base) */
+  /** Le compte qui agit dans l'app (likes, abonnements, commentaires) */
+  actingAccountId: string;
+  setActingAccountId: (id: string) => void;
+  /** true si le compte courant a aimé ce post */
+  hasLiked: (postId: string) => boolean;
+  /** Pose ou retire le j'aime du compte courant */
+  toggleLike: (postId: string) => void;
+  /** Ajoute le pack de démonstration à la base, sans remplacer ce qui existe */
+  applyDemoPack: () => void;
   /* Écriture */
   saveAccount: (a: Account) => void;
   deleteAccount: (id: string) => void;
@@ -239,6 +386,23 @@ export const DEFAULT_INVESTIGATION_ID = "i_default";
  */
 export function normalizeDatabase(input: Database): Database {
   const investigations = input.investigations ?? [];
+  const accounts = (input.accounts ?? []).map((a) => ({
+    ...a,
+    followers: a.followers ?? 0,
+    following: a.following ?? 0,
+    followingIds: a.followingIds ?? [],
+  }));
+  /* Un lien d'abonnement ne pointe que vers un compte qui existe encore. */
+  const known = new Set(accounts.map((a) => a.id));
+  const cleanIds = (ownerId: string, ids: string[] | undefined) =>
+    [...new Set((ids ?? []).filter((id) => known.has(id) && id !== ownerId))];
+  const cleanAccounts = accounts.map((a) => ({
+    ...freezeFollowBaselines(a),
+    followingIds: cleanIds(a.id, a.followingIds),
+    /* La référence est nettoyée avec les mêmes règles : un lien supprimé à
+       l'import ne doit pas être lu comme un abonné perdu pendant la partie. */
+    baseFollowingIds: cleanIds(a.id, a.baseFollowingIds ?? a.followingIds),
+  }));
   const posts = (input.posts ?? []).map((p) => ({
     ...p,
     investigationId: p.investigationId ?? "",
@@ -265,6 +429,7 @@ export function normalizeDatabase(input: Database): Database {
   return {
     ...EMPTY_DATABASE,
     ...input,
+    accounts: cleanAccounts,
     investigations: nextInvestigations,
     evidences: input.evidences ?? [],
     player: input.player ?? DEFAULT_PLAYER,
@@ -279,6 +444,9 @@ export function normalizeDatabase(input: Database): Database {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [db, dispatch] = useReducer(reducer, EMPTY_DATABASE);
   const [ready, setReady] = useState(false);
+  /* Compte qui agit dans l'app (likes, abonnements, commentaires).
+     Vide au départ : il vaut alors le premier compte de la base. */
+  const [actingId, setActingId] = useState<string>("");
   const firstLoad = useRef(true);
 
   /* Chargement initial : stockage local, sinon jeu de démonstration */
@@ -354,6 +522,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           (a) => a.handle.toLowerCase() === handle.replace(/^@/, "").toLowerCase(),
         ),
       postById: (id: string) => db.posts.find((p) => p.id === id),
+      commentById: (id: string) => db.comments.find((c) => c.id === id),
       commentsOf: (postId: string) =>
         db.comments
           .filter((c) => c.postId === postId)
@@ -372,6 +541,69 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       evidenceById: (id: string) => db.evidences.find((e) => e.id === id),
       evidenceFor: (kind, refId) =>
         db.evidences.find((e) => e.kind === kind && e.refId === refId),
+
+      /* ---- Abonnements ----
+         Deux rôles séparés, volontairement :
+           • le GRAPHE `followingIds` fait foi pour les listes (abonnés,
+             abonnements) et pour l'état du bouton « Suivre » ;
+           • le COMPTEUR affiché part du nombre du seed (`baseFollowers`) et y
+             ajoute seulement les liens nés ou morts pendant la partie.
+         Sans cette séparation, un seed à 4 liens réels affichait « 4 abonnés »
+         à la place de « 1 284 ». */
+      followingOf: (accountId: string) => {
+        const acc = accountById(accountId);
+        const ids = acc?.followingIds ?? [];
+        return ids
+          .map((id) => accountById(id))
+          .filter((a): a is Account => !!a);
+      },
+      followersOf: (accountId: string) =>
+        db.accounts.filter((a) => (a.followingIds ?? []).includes(accountId)),
+      followerCountOf: (accountId: string) => {
+        const acc = accountById(accountId);
+        if (!acc) return 0;
+        const base = acc.baseFollowers ?? acc.followers ?? 0;
+        let gained = 0;
+        let lost = 0;
+        for (const a of db.accounts) {
+          const now = (a.followingIds ?? []).includes(accountId);
+          const before = (a.baseFollowingIds ?? []).includes(accountId);
+          if (now && !before) gained += 1;
+          else if (!now && before) lost += 1;
+        }
+        return Math.max(0, base + gained - lost);
+      },
+      followingCountOf: (accountId: string) => {
+        const acc = accountById(accountId);
+        if (!acc) return 0;
+        const base = acc.baseFollowing ?? acc.following ?? 0;
+        const now = new Set(acc.followingIds ?? []);
+        const before = acc.baseFollowingIds ?? [];
+        const gained = [...now].filter((id) => !before.includes(id)).length;
+        const lost = before.filter((id) => !now.has(id)).length;
+        return Math.max(0, base + gained - lost);
+      },
+      isFollowing: (accountId: string, targetId: string) =>
+        accountId !== targetId &&
+        (accountById(accountId)?.followingIds ?? []).includes(targetId),
+      toggleFollow: (accountId: string, targetId: string) =>
+        dispatch({ type: "follow/toggle", accountId, targetId }),
+
+      /* ---- J'aime ----
+         Persistants en base (post.likedBy) : un like survit au rechargement,
+         et le compteur affiché est celui du post, pas un état local. */
+      actingAccountId: actingId || db.accounts[0]?.id || "",
+      setActingAccountId: (id: string) => setActingId(id),
+      hasLiked: (postId: string) => {
+        const post = db.posts.find((p) => p.id === postId);
+        const me = actingId || db.accounts[0]?.id;
+        return !!post && !!me && (post.likedBy ?? []).includes(me);
+      },
+      toggleLike: (postId: string) => {
+        const me = actingId || db.accounts[0]?.id;
+        if (me) dispatch({ type: "post/toggleLike", postId, accountId: me });
+      },
+      applyDemoPack: () => dispatch({ type: "demo/apply", pack: DEMO_PACK }),
 
       saveAccount: (account) => dispatch({ type: "account/upsert", account }),
       deleteAccount: (id) => dispatch({ type: "account/delete", id }),
@@ -393,7 +625,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       resetToSeed: () => dispatch({ type: "reset", keepSeed: true }),
       clearAll: () => dispatch({ type: "reset", keepSeed: false }),
     };
-  }, [db, ready]);
+  }, [db, ready, actingId]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -418,6 +650,7 @@ export function blankAccount(): Account {
     link: "",
     followers: 0,
     following: 0,
+    followingIds: [],
     isPrivate: false,
     verified: false,
   };

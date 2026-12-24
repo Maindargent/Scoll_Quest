@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,15 +13,16 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import { useStore, serializeDatabase, parseDatabase } from "../../src/data/store";
-import { blankPost, blankAccount, blankInvestigation } from "../../src/data/store";
+import { blankPost, blankAccount, blankInvestigation, blankComment } from "../../src/data/store";
 import { Avatar } from "../../src/components/Avatar";
 import { HomeLogoButton } from "../../src/components/HomeLogoButton";
+import { BackToEvidenceButton } from "../../src/components/BackToEvidenceButton";
 import { Media } from "../../src/components/Media";
 import { Button, Field, SectionTitle, EmptyState, Badge } from "../../src/components/ui";
 import { colors, radius, spacing } from "../../src/theme";
 import { shortDate, timeAgo } from "../../src/format";
 
-type Tab = "posts" | "comptes" | "enquetes" | "donnees";
+type Tab = "posts" | "comptes" | "enquetes" | "commentaires" | "donnees";
 
 export default function StudioScreen() {
   const router = useRouter();
@@ -37,11 +39,20 @@ export default function StudioScreen() {
     clearAll,
     resetToSeed,
     replaceDatabase,
+    saveComment,
+    applyDemoPack,
   } = store;
   const [tab, setTab] = useState<Tab>("posts");
   const [importText, setImportText] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
+
+  /* Choix de l'auteur à la création d'un post ou d'un commentaire */
+  const [authorPick, setAuthorPick] = useState<{
+    kind: "post" | "comment";
+    postId?: string;
+  } | null>(null);
+  const [authorId, setAuthorId] = useState("");
 
   const posts = useMemo(
     () => [...db.posts].sort((a, b) => b.date.localeCompare(a.date)),
@@ -59,21 +70,48 @@ export default function StudioScreen() {
   };
 
   const createPost = () => {
-    const author = db.accounts[0];
-    if (!author) {
+    if (db.accounts.length === 0) {
       notify("Crée d'abord un compte dans l'onglet Comptes.");
       setTab("comptes");
       return;
     }
-    const post = blankPost(author.id, currentInvestigation?.id ?? "");
-    savePost(post);
-    router.push(`/studio/post/${post.id}`);
+    /* L'auteur se choisit avant de créer : la fenêtre propose le compte
+       par défaut (le premier), la création n'a lieu qu'à la validation. */
+    setAuthorId(db.accounts[0].id);
+    setAuthorPick({ kind: "post" });
+  };
+
+  const openCommentComposer = (postId: string) => {
+    if (db.accounts.length === 0) {
+      notify("Crée d'abord un compte dans l'onglet Comptes.");
+      setTab("comptes");
+      return;
+    }
+    setAuthorId(db.accounts[0].id);
+    setAuthorPick({ kind: "comment", postId });
   };
 
   const createAccount = () => {
     const account = blankAccount();
     saveAccount(account);
     router.push(`/studio/account/${account.id}`);
+  };
+
+  const applyAuthorPick = () => {
+    if (!authorPick || !authorId) return;
+    const author = accountById(authorId);
+    if (!author) return;
+    if (authorPick.kind === "post") {
+      const post = blankPost(author.id, currentInvestigation?.id ?? "");
+      savePost(post);
+      setAuthorPick(null);
+      router.push(`/studio/post/${post.id}`);
+    } else if (authorPick.postId) {
+      const comment = blankComment(authorPick.postId, author.id);
+      saveComment(comment);
+      setAuthorPick(null);
+      router.push(`/studio/comment/${comment.id}`);
+    }
   };
 
   const createInvestigation = () => {
@@ -109,14 +147,16 @@ export default function StudioScreen() {
     <View style={[styles.container, { paddingTop: insets.top + spacing.sm }]}>
       <View style={styles.header}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <HomeLogoButton size={24} />
+          <HomeLogoButton />
           <Text style={styles.title}>Studio</Text>
+          <View style={{ flex: 1 }} />
+          <BackToEvidenceButton compact />
         </View>
         <Text style={styles.subtitle}>Mode édition, invisible pour le joueur</Text>
       </View>
 
       <View style={styles.tabs}>
-        {(["posts", "enquetes", "comptes", "donnees"] as Tab[]).map((t) => (
+        {(["posts", "enquetes", "commentaires", "comptes", "donnees"] as Tab[]).map((t) => (
           <Pressable
             key={t}
             onPress={() => setTab(t)}
@@ -127,9 +167,11 @@ export default function StudioScreen() {
                 ? "Posts"
                 : t === "enquetes"
                   ? "Enquêtes"
-                  : t === "comptes"
-                    ? "Comptes"
-                    : "Données"}
+                  : t === "commentaires"
+                    ? "Commentaires"
+                    : t === "comptes"
+                      ? "Comptes"
+                      : "Données"}
             </Text>
           </Pressable>
         ))}
@@ -149,10 +191,16 @@ export default function StudioScreen() {
           ListHeaderComponent={
             <View style={{ paddingHorizontal: spacing.lg }}>
               <Button label="+ Nouveau post" onPress={createPost} fullWidth />
+              <View style={{ height: spacing.sm }} />
+              <Text style={styles.helpText}>
+                Le post se rédige dans l'écran suivant. Le pack de démonstration
+                (onglet Données) ajoute 45 posts et 13 comptes prêts à l'emploi.
+              </Text>
             </View>
           }
           renderItem={({ item }) => {
             const author = accountById(item.accountId);
+            const commentCount = db.comments.filter((c) => c.postId === item.id).length;
             return (
               <Pressable
                 style={styles.row}
@@ -169,10 +217,19 @@ export default function StudioScreen() {
                   </Text>
                   <Text style={styles.rowMeta}>
                     @{author?.handle ?? "inconnu"} · {shortDate(item.date)} ·{" "}
-                    {item.images.length} image{item.images.length > 1 ? "s" : ""}
+                    {item.images.length} image{item.images.length > 1 ? "s" : ""} ·{" "}
+                    {commentCount} commentaire{commentCount > 1 ? "s" : ""}
                   </Text>
                   {item.hidden ? <Badge text="masqué du feed" tone="danger" /> : null}
                 </View>
+                <Pressable
+                  onPress={() => openCommentComposer(item.id)}
+                  hitSlop={8}
+                  accessibilityLabel={`Écrire un commentaire sur ce post`}
+                  style={styles.commentBtn}
+                >
+                  <Text style={styles.commentBtnText}>💬</Text>
+                </Pressable>
                 <Text style={styles.chevron}>›</Text>
               </Pressable>
             );
@@ -248,6 +305,63 @@ export default function StudioScreen() {
         />
       ) : null}
 
+      {tab === "commentaires" ? (
+        <FlatList
+          data={[...db.comments].sort((a, b) => b.date.localeCompare(a.date))}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          ListHeaderComponent={
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <Text style={styles.helpText}>
+                Chaque commentaire se rédige avec un auteur choisi dans les comptes :
+                ouvre le post qui le reçoit, ou le bouton 💬 de l'onglet Posts.
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const author = accountById(item.accountId);
+            const post = db.posts.find((p) => p.id === item.postId);
+            const replyCount = item.parentId
+              ? db.comments.filter((c) => c.parentId === item.id).length
+              : 0;
+            return (
+              <Pressable
+                style={styles.row}
+                onPress={() => router.push(`/studio/comment/${item.id}`)}
+              >
+                <Avatar source={author?.avatar ?? ""} label={author?.displayName ?? "?"} size={40} />
+                <View style={{ flex: 1, marginLeft: spacing.md }}>
+                  <Text style={styles.rowTitle} numberOfLines={2}>
+                    {item.text || "(commentaire vide)"}
+                  </Text>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    @{author?.handle ?? "inconnu"} sur «{" "}
+                    {post?.caption.slice(0, 30) || "(post supprimé)"} »
+                    {item.parentId ? " · réponse" : ""}
+                    {replyCount > 0 ? ` · ${replyCount} réponse${replyCount > 1 ? "s" : ""}` : ""}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => openCommentComposer(item.postId)}
+                  hitSlop={8}
+                  accessibilityLabel="Répondre à ce commentaire"
+                  style={styles.commentBtn}
+                >
+                  <Text style={styles.commentBtnText}>↩</Text>
+                </Pressable>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              title="Aucun commentaire"
+              subtitle="Ouvre un post puis écris le premier, en choisissant son auteur."
+            />
+          }
+        />
+      ) : null}
+
       {tab === "comptes" ? (
         <FlatList
           data={db.accounts}
@@ -292,6 +406,24 @@ export default function StudioScreen() {
                 colle-le ici pour restaurer ou importer une base rédigée ailleurs.
               </Text>
 
+              <SectionTitle>Pack de démonstration</SectionTitle>
+              <Text style={styles.helpText}>
+                Ajoute 13 comptes, 45 posts et 52 commentaires (deux affaires prêtes :
+                le quai 7 et la disparition de Sofia). Ce que tu as déjà écrit reste en
+                place ; un élément du même id est remplacé.
+              </Text>
+              <View style={{ height: spacing.sm }} />
+              <Button
+                label="Injecter le pack de démonstration"
+                onPress={() => {
+                  applyDemoPack();
+                  notify(
+                    "Pack ajouté : 13 comptes, 45 posts, 52 commentaires.",
+                  );
+                }}
+                fullWidth
+              />
+
               <SectionTitle>Export</SectionTitle>
               <Button label="Copier tout le JSON" onPress={exportJson} fullWidth />
               <Text style={styles.statLine}>
@@ -333,6 +465,67 @@ export default function StudioScreen() {
           }
         />
       ) : null}
+
+      {/* Choix de l'auteur avant la création d'un post ou d'un commentaire */}
+      <Modal visible={authorPick !== null} transparent animationType="fade" onRequestClose={() => setAuthorPick(null)}>
+        <View style={styles.authorBackdrop}>
+          <Pressable style={styles.authorBackdropTap} onPress={() => setAuthorPick(null)} />
+          <View style={styles.authorSheet}>
+            <Text style={styles.authorTitle}>
+              {authorPick?.kind === "comment" ? "Qui écrit ce commentaire ?" : "Qui publie ce post ?"}
+            </Text>
+            <Text style={styles.authorHelp}>
+              Choisis le compte auteur ; tu pourras le changer ensuite dans l'écran d'édition.
+            </Text>
+            <FlatList
+              data={db.accounts}
+              keyExtractor={(item) => item.id}
+              style={{ maxHeight: 340 }}
+              contentContainerStyle={{ paddingBottom: spacing.md }}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[
+                    styles.authorRow,
+                    authorId === item.id ? styles.authorRowActive : null,
+                  ]}
+                  onPress={() => setAuthorId(item.id)}
+                >
+                  <Avatar source={item.avatar} label={item.displayName} size={38} />
+                  <View style={{ flex: 1, marginLeft: spacing.sm }}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>
+                      {item.displayName || "(sans nom)"}
+                    </Text>
+                    <Text style={styles.rowMeta} numberOfLines={1}>
+                      @{item.handle || "sans pseudo"}
+                    </Text>
+                  </View>
+                  {authorId === item.id ? (
+                    <Text style={styles.authorCheck}>✓</Text>
+                  ) : null}
+                </Pressable>
+              )}
+              ListEmptyComponent={
+                <Text style={styles.helpText}>
+                  Aucun compte : crée-en un dans l'onglet Comptes.
+                </Text>
+              }
+            />
+            <View style={styles.authorActions}>
+              <Button
+                label="Annuler"
+                variant="ghost"
+                onPress={() => setAuthorPick(null)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label={authorPick?.kind === "comment" ? "Écrire le commentaire" : "Créer le post"}
+                onPress={applyAuthorPick}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -383,4 +576,44 @@ const styles = StyleSheet.create({
   helpText: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   statLine: { color: colors.faint, fontSize: 12, marginTop: spacing.sm },
   deleteX: { color: colors.danger, fontSize: 14 },
+
+  commentBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceAlt,
+  },
+  commentBtnText: { color: colors.text, fontSize: 15 },
+
+  authorBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end",
+  },
+  authorBackdropTap: { flex: 1 },
+  authorSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.lg,
+    maxHeight: "82%",
+  },
+  authorTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  authorHelp: { color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: spacing.md },
+  authorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  authorRowActive: { borderColor: colors.accent, backgroundColor: "rgba(56,151,240,0.12)" },
+  authorCheck: { color: colors.accent, fontSize: 16, fontWeight: "700" },
+  authorActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
 });

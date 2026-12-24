@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "../../src/data/store";
 import { Avatar } from "../../src/components/Avatar";
 import { HomeLogoButton } from "../../src/components/HomeLogoButton";
+import { BackToEvidenceButton } from "../../src/components/BackToEvidenceButton";
 import { Button, Field, SectionTitle } from "../../src/components/ui";
 import { colors, radius, spacing } from "../../src/theme";
 import { EVIDENCE_COLORS } from "../../src/data/types";
@@ -55,14 +56,17 @@ export default function PlayerProfileScreen() {
     >
       <View style={styles.headerRow}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <HomeLogoButton size={24} />
+          <HomeLogoButton />
           <Text style={styles.title}>Profil</Text>
         </View>
-        {!editing ? (
-          <Pressable onPress={startEdit} hitSlop={10}>
-            <Text style={styles.editLink}>Modifier</Text>
-          </Pressable>
-        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <BackToEvidenceButton compact />
+          {!editing ? (
+            <Pressable onPress={startEdit} hitSlop={10}>
+              <Text style={styles.editLink}>Modifier</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {editing ? (

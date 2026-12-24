@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useRouter } from "expo-router";
 import { colors, spacing } from "../theme";
 import type { Comment, Post } from "../data/types";
 import { useStore } from "../data/store";
@@ -7,7 +8,7 @@ import { Avatar } from "./Avatar";
 import { Carousel } from "./Carousel";
 import { EvidenceButton } from "./EvidencePicker";
 import { Field, Button } from "./ui";
-import { formatCount, timeAgo, tokenizeCaption, dateTime } from "../format";
+import { formatCount, timeAgo, tokenizeCaption, dateTime, effectiveLikes } from "../format";
 
 type Props = {
   post: Post;
@@ -31,8 +32,37 @@ export function PostCard({
   onPressMention,
   inlineComments = true,
 }: Props) {
-  const { accountById, commentsOf, db, saveComment } = useStore();
+  const {
+    accountById,
+    commentsOf,
+    db,
+    saveComment,
+    actingAccountId,
+    setActingAccountId,
+    hasLiked,
+    toggleLike,
+  } = useStore();
   const { width, height } = useWindowDimensions();
+  const router = useRouter();
+
+  /* Ouvre le profil d'un compte : l'écran parent peut fournir son propre
+     comportement, sinon on navigue directement vers le profil. Tout profil
+     affiché dans le fil doit être cliquable, même sans callback. */
+  const openProfile = (accountId: string) => {
+    if (onPressAuthor) {
+      onPressAuthor(accountId);
+      return;
+    }
+    const acc = accountById(accountId);
+    if (acc) router.push(`/profile/${acc.handle}`);
+  };
+  const openProfileByHandle = (handle: string) => {
+    if (onPressMention) {
+      onPressMention(handle);
+      return;
+    }
+    router.push(`/profile/${handle.replace(/^@/, "")}`);
+  };
 
   /* Hauteur d'image : la photo doit tenir ENTIÈRE à l'écran, sans défiler.
      Elle est plafonnée à la moitié de la hauteur de l'écran (et jamais plus
@@ -40,11 +70,12 @@ export function PostCard({
      la légende et de la barre d'onglets. Le carrousel s'y cale et affiche
      l'image en « contain » : rien n'est rogné. */
   const imageMaxHeight = Math.max(160, Math.min(width, Math.round(height * 0.48)));
-  const [liked, setLiked] = useState(false);
+  /* J'aime persistant : l'état vient de la base (post.likedBy) via le store,
+     plus de compteur local qui repart à zéro à chaque rechargement. */
+  const liked = hasLiked(post.id);
   const [expanded, setExpanded] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const [asAccountId, setAsAccountId] = useState<string>(db.accounts[0]?.id ?? "");
 
   const author = accountById(post.accountId);
   const comments = commentsOf(post.id);
@@ -63,7 +94,7 @@ export function PostCard({
 
   const sendComment = () => {
     const text = draft.trim();
-    const authorId = asAccountId || db.accounts[0]?.id;
+    const authorId = actingAccountId;
     if (!text || !authorId) return;
     const c: Comment = {
       id: `c_${Date.now().toString(36)}`,
@@ -86,7 +117,7 @@ export function PostCard({
       {/* En-tête */}
       <Pressable
         style={styles.header}
-        onPress={() => author && onPressAuthor?.(author.id)}
+        onPress={() => author && openProfile(author.id)}
         disabled={!author}
       >
         <Avatar source={author?.avatar ?? ""} label={author?.displayName ?? "?"} size={34} ring />
@@ -116,7 +147,7 @@ export function PostCard({
 
       {/* Actions */}
       <View style={styles.actions}>
-        <Pressable onPress={() => setLiked((v) => !v)} hitSlop={8} accessibilityLabel="J'aime">
+        <Pressable onPress={() => toggleLike(post.id)} hitSlop={8} accessibilityLabel="J'aime">
           <Text style={[styles.actionIcon, liked && { color: colors.like }]}>
             {liked ? "♥" : "♡"}
           </Text>
@@ -137,11 +168,11 @@ export function PostCard({
 
       <View style={styles.body}>
         <Text style={styles.likes}>
-          {formatCount(post.likes + (liked ? 1 : 0))} J'aime
+          {formatCount(effectiveLikes(post))} J'aime
         </Text>
 
         <Text style={styles.caption}>
-          <Text style={styles.captionHandle} onPress={() => author && onPressAuthor?.(author.id)}>
+          <Text style={styles.captionHandle} onPress={() => author && openProfile(author.id)}>
             {author?.handle ?? "inconnu"}
           </Text>{" "}
           {expanded || !longCaption
@@ -197,10 +228,17 @@ export function PostCard({
                 return (
                   <View key={c.id} style={styles.commentBlock}>
                     <View style={styles.commentRow}>
-                      <Avatar source={a?.avatar ?? ""} label={a?.displayName ?? "?"} size={26} />
+                      <Pressable onPress={() => a && openProfile(a.id)} disabled={!a} hitSlop={6}>
+                        <Avatar source={a?.avatar ?? ""} label={a?.displayName ?? "?"} size={26} />
+                      </Pressable>
                       <View style={{ flex: 1, marginLeft: spacing.sm }}>
                         <Text style={styles.commentText}>
-                          <Text style={styles.captionHandle}>{a?.handle ?? "inconnu"} </Text>
+                          <Text
+                            style={styles.captionHandle}
+                            onPress={() => a && openProfile(a.id)}
+                          >
+                            {a?.handle ?? "inconnu"}{" "}
+                          </Text>
                           {c.text}
                         </Text>
                         <Text style={styles.commentMeta}>{dateTime(c.date)}</Text>
@@ -217,10 +255,17 @@ export function PostCard({
                       const ra = accountById(r.accountId);
                       return (
                         <View key={r.id} style={[styles.commentRow, { marginLeft: 32 }]}>
-                          <Avatar source={ra?.avatar ?? ""} label={ra?.displayName ?? "?"} size={20} />
+                          <Pressable onPress={() => ra && openProfile(ra.id)} disabled={!ra} hitSlop={6}>
+                            <Avatar source={ra?.avatar ?? ""} label={ra?.displayName ?? "?"} size={20} />
+                          </Pressable>
                           <View style={{ flex: 1, marginLeft: spacing.sm }}>
                             <Text style={styles.commentText}>
-                              <Text style={styles.captionHandle}>{ra?.handle ?? "inconnu"} </Text>
+                              <Text
+                                style={styles.captionHandle}
+                                onPress={() => ra && openProfile(ra.id)}
+                              >
+                                {ra?.handle ?? "inconnu"}{" "}
+                              </Text>
                               {r.text}
                             </Text>
                             <Text style={styles.commentMeta}>{dateTime(r.date)}</Text>
@@ -245,13 +290,13 @@ export function PostCard({
                 <Pressable
                   style={styles.asRow}
                   onPress={() => {
-                    const idx = db.accounts.findIndex((a) => a.id === asAccountId);
+                    const idx = db.accounts.findIndex((a) => a.id === actingAccountId);
                     const next = db.accounts[(idx + 1) % db.accounts.length];
-                    setAsAccountId(next.id);
+                    setActingAccountId(next.id);
                   }}
                 >
                   <Text style={styles.asLabel}>
-                    en tant que @{accountById(asAccountId)?.handle ?? "—"}
+                    en tant que @{accountById(actingAccountId)?.handle ?? "—"}
                   </Text>
                   <Text style={styles.asHint}>changer</Text>
                 </Pressable>

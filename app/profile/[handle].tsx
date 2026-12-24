@@ -6,6 +6,7 @@ import { Avatar } from "../../src/components/Avatar";
 import { Media } from "../../src/components/Media";
 import { Button, EmptyState } from "../../src/components/ui";
 import { EvidenceButton } from "../../src/components/EvidencePicker";
+import { BackToEvidenceButton } from "../../src/components/BackToEvidenceButton";
 import { colors, spacing } from "../../src/theme";
 import { formatCount } from "../../src/format";
 
@@ -13,13 +14,20 @@ export default function ProfileScreen() {
   const { handle } = useLocalSearchParams<{ handle: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { accountByHandle, postsOf } = useStore();
+  const { accountByHandle, postsOf, followerCountOf, followingCountOf, actingAccountId, isFollowing, toggleFollow } = useStore();
 
   const account = useMemo(
     () => (handle ? accountByHandle(handle) : undefined),
     [handle, accountByHandle],
   );
   const posts = useMemo(() => (account ? postsOf(account.id) : []), [account, postsOf]);
+
+  /* Le bouton porte le sens : déjà abonné quand l'acteur courant suit ce compte. */
+  const following = account && actingAccountId ? isFollowing(actingAccountId, account.id) : false;
+  const onToggleFollow = () => {
+    if (!account || !actingAccountId || actingAccountId === account.id) return;
+    toggleFollow(actingAccountId, account.id);
+  };
 
   if (!account) {
     return (
@@ -37,12 +45,15 @@ export default function ProfileScreen() {
         options={{
           title: `@${account.handle}`,
           headerRight: () => (
-            <Pressable
-              onPress={() => router.push(`/studio/account/${account.id}`)}
-              hitSlop={10}
-            >
-              <Text style={styles.editLink}>Éditer</Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+              <BackToEvidenceButton compact />
+              <Pressable
+                onPress={() => router.push(`/studio/account/${account.id}`)}
+                hitSlop={10}
+              >
+                <Text style={styles.editLink}>Éditer</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -59,8 +70,16 @@ export default function ProfileScreen() {
               <Avatar source={account.avatar} label={account.displayName} size={78} ring />
               <View style={styles.stats}>
                 <Stat label="publications" value={posts.length} />
-                <Stat label="abonnés" value={account.followers} />
-                <Stat label="abonnements" value={account.following} />
+                <Stat
+                  label="abonnés"
+                  value={followerCountOf(account.id)}
+                  onPress={() => router.push(`/profile/${account.handle}/follow?tab=abonnes`)}
+                />
+                <Stat
+                  label="abonnements"
+                  value={followingCountOf(account.id)}
+                  onPress={() => router.push(`/profile/${account.handle}/follow?tab=abonnements`)}
+                />
               </View>
             </View>
 
@@ -78,7 +97,13 @@ export default function ProfileScreen() {
             ) : null}
 
             <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
-              <Button label="Suivre" onPress={() => undefined} style={{ flex: 1 }} />
+              <Button
+                label={following ? "Abonné(e)" : "Suivre"}
+                variant={following ? "subtle" : "primary"}
+                onPress={onToggleFollow}
+                disabled={actingAccountId === account.id}
+                style={{ flex: 1 }}
+              />
               <Button
                 label="Message"
                 variant="ghost"
@@ -92,6 +117,7 @@ export default function ProfileScreen() {
                 kind="account"
                 refId={account.id}
                 targetLabel={`@${account.handle}`}
+                variant="pill"
               />
             </View>
           </View>
@@ -119,12 +145,35 @@ export default function ProfileScreen() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({
+  label,
+  value,
+  onPress,
+}: {
+  label: string;
+  value: number;
+  onPress?: () => void;
+}) {
+  if (!onPress) {
+    return (
+      <View style={{ alignItems: "center", flex: 1 }}>
+        <Text style={styles.statValue}>{formatCount(value)}</Text>
+        <Text style={styles.statLabel}>{label}</Text>
+      </View>
+    );
+  }
   return (
-    <View style={{ alignItems: "center", flex: 1 }}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityLabel={`${formatCount(value)} ${label}, voir la liste`}
+      style={({ pressed }) => [
+        { alignItems: "center", flex: 1, opacity: pressed ? 0.55 : 1 },
+      ]}
+    >
       <Text style={styles.statValue}>{formatCount(value)}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 

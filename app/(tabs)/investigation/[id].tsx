@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "../../../src/data/store";
 import { PostCard } from "../../../src/components/PostCard";
 import { HomeLogoButton } from "../../../src/components/HomeLogoButton";
+import { BackToEvidenceButton } from "../../../src/components/BackToEvidenceButton";
 import { EmptyState } from "../../../src/components/ui";
 import { colors, spacing } from "../../../src/theme";
 import type { Post } from "../../../src/data/types";
@@ -49,10 +50,11 @@ export default function InvestigationScreen() {
   return (
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
-        <HomeLogoButton size={24} />
+        <HomeLogoButton />
         <Text style={styles.title} numberOfLines={1}>
           {investigation.title || "Enquête"}
         </Text>
+        <BackToEvidenceButton compact />
       </View>
 
       <FlatList

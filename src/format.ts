@@ -114,3 +114,9 @@ export function stripPunctuation(s: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 }
+
+/** Nombre effectif de likes d'un post : valeur de départ (seed ou studio)
+ *  plus les j'aime posés en jeu (likedBy). */
+export function effectiveLikes(post: { likes: number; likedBy?: string[] }): number {
+  return post.likes + (post.likedBy?.length ?? 0);
+}

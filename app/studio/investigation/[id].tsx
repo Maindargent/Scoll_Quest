@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
-import { useStore } from "../../../src/data/store";
+import { useStore, blankPost } from "../../../src/data/store";
 import { Button, Field, SectionTitle, EmptyState, Badge } from "../../../src/components/ui";
 import { Media } from "../../../src/components/Media";
 import { colors, radius, spacing } from "../../../src/theme";
@@ -11,12 +11,20 @@ import type { Investigation } from "../../../src/data/types";
 export default function StudioInvestigationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { investigationById, saveInvestigation, deleteInvestigation, selectInvestigation, db } =
-    useStore();
+  const {
+    investigationById,
+    saveInvestigation,
+    deleteInvestigation,
+    selectInvestigation,
+    savePost,
+    accountById,
+    db,
+  } = useStore();
 
   const original = investigationById(id ?? "");
   const [draft, setDraft] = useState<Investigation | null>(original ?? null);
   const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!draft && original) setDraft(original);
@@ -44,6 +52,16 @@ export default function StudioInvestigationScreen() {
     saveInvestigation(clean);
     setDraft(clean);
     setSaved(true);
+  };
+
+  const investigationPosts = db.posts.filter((p) => p.investigationId === original.id);
+
+  const addPost = () => {
+    /* Un post neuf part avec sa légende vide : on l'ouvre directement dans
+       l'éditeur, enquête déjà rattachée. */
+    const post = blankPost(db.accounts[0]?.id ?? "", original.id);
+    savePost(post);
+    router.push(`/studio/post/${post.id}`);
   };
 
   const remove = () => {
@@ -124,6 +142,49 @@ export default function StudioInvestigationScreen() {
         {evidenceCount > 1 ? "s" : ""}
       </Text>
 
+      <SectionTitle>Publications de cette enquête</SectionTitle>
+      {/* L'enquête a de 0 à plusieurs posts : on les liste ici pour pouvoir
+          ouvrir un post existant (et ses commentaires / likes) ou en ajouter
+          un, sans repasser par la liste générale du Studio. */}
+      {investigationPosts.length === 0 ? (
+        <EmptyState
+          title="Aucune publication"
+          subtitle="Ajoute un post pour que le joueur le rencontre dans le fil de cette enquête."
+        />
+      ) : (
+        investigationPosts.map((post) => {
+          const author = accountById(post.accountId);
+          const comments = db.comments.filter((c) => c.postId === post.id).length;
+
+          return (
+            <Pressable
+              key={post.id}
+              onPress={() => router.push(`/studio/post/${post.id}`)}
+              style={styles.postRow}
+            >
+              <Media source={post.images[0] ?? ""} fallbackLabel={post.caption} style={styles.postThumb} />
+              <View style={{ flex: 1, marginLeft: spacing.sm }}>
+                <Text style={styles.postAuthor} numberOfLines={1}>
+                  @{author?.handle ?? "compte supprimé"}
+                </Text>
+                <Text style={styles.postCaption} numberOfLines={2}>
+                  {post.caption || "(sans légende)"}
+                </Text>
+                <Text style={styles.postMeta}>
+                  {comments} commentaire{comments > 1 ? "s" : ""} · {post.likes} j'aime
+                </Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          );
+        })
+      )}
+
+      <View style={styles.addPostRow}>
+        <Button label="Ajouter un post à cette enquête" onPress={addPost} />
+      </View>
+      {notice ? <Text style={styles.savedText}>{notice}</Text> : null}
+
       <View style={styles.actionsRow}>
         <Button label="Enregistrer" onPress={commit} />
         <Button
@@ -161,6 +222,20 @@ const styles = StyleSheet.create({
   },
   toggleLabel: { color: colors.text, fontSize: 13, flex: 1 },
   counts: { color: colors.faint, fontSize: 12 },
+  postRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    marginBottom: spacing.sm,
+  },
+  postThumb: { width: 54, height: 54, borderRadius: radius.sm },
+  postAuthor: { color: colors.text, fontSize: 13, fontWeight: "600" },
+  postCaption: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  postMeta: { color: colors.faint, fontSize: 11, marginTop: 4 },
+  chevron: { color: colors.faint, fontSize: 20, paddingHorizontal: spacing.xs },
+  addPostRow: { marginTop: spacing.sm },
   actionsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg, flexWrap: "wrap" },
   savedText: { color: colors.success, fontSize: 12, marginTop: spacing.xs },
 });

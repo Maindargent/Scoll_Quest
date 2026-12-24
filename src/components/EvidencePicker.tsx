@@ -29,8 +29,12 @@ export function EvidencePicker({
   investigationId,
   onClose,
 }: Props) {
-  const { evidenceFor, addEvidence, updateEvidence, deleteEvidence } = useStore();
+  const { evidenceFor, addEvidence, updateEvidence, deleteEvidence, currentInvestigation } =
+    useStore();
   const existing = evidenceFor(kind, refId);
+  /* Sans enquête précisée, la preuve rejoint l'enquête en cours (si le joueur
+     en a une), pour ne pas se retrouver orpheline dans les Preuves. */
+  const targetInvestigationId = investigationId ?? currentInvestigation?.id ?? null;
 
   const [color, setColor] = useState(existing?.color ?? EVIDENCE_COLORS[0].value);
   const [note, setNote] = useState(existing?.note ?? "");
@@ -48,9 +52,14 @@ export function EvidencePicker({
 
   const save = () => {
     if (existing) {
-      updateEvidence({ ...existing, color, note: note.trim() });
+      updateEvidence({
+        ...existing,
+        color,
+        note: note.trim(),
+        investigationId: existing.investigationId ?? targetInvestigationId,
+      });
     } else {
-      const e = blankEvidence(kind, refId, investigationId ?? null, color);
+      const e = blankEvidence(kind, refId, targetInvestigationId, color);
       e.note = note.trim();
       addEvidence(e);
     }
@@ -129,23 +138,28 @@ export function EvidencePicker({
   );
 }
 
-/** Petit bouton drapeau à poser sur un post, un commentaire ou un profil. */
+/** Petit bouton drapeau à poser sur un post, un commentaire ou un profil.
+ *  `variant="pill"` : version pleine largeur pour le profil, plus haute,
+ *  plus lisible, avec l'état « déjà en preuve » apparent. */
 export function EvidenceButton({
   kind,
   refId,
   targetLabel,
   investigationId,
   compact,
+  variant = "chip",
 }: {
   kind: EvidenceKind;
   refId: string;
   targetLabel: string;
   investigationId?: string | null;
   compact?: boolean;
+  variant?: "chip" | "pill";
 }) {
   const [open, setOpen] = useState(false);
   const { evidenceFor } = useStore();
   const existing = evidenceFor(kind, refId);
+  const pill = variant === "pill";
 
   return (
     <>
@@ -153,14 +167,11 @@ export function EvidenceButton({
         onPress={() => setOpen(true)}
         hitSlop={8}
         accessibilityLabel={existing ? "Modifier la preuve" : "Ajouter aux preuves"}
-        style={[
-          styles.flagBtn,
-          existing ? { borderColor: existing.color } : null,
-        ]}
+        style={[pill ? styles.pillBtn : styles.flagBtn, existing ? styles.flagActive : null]}
       >
         <Text
           style={[
-            styles.flagText,
+            pill ? styles.pillFlag : styles.flagText,
             compact && { fontSize: 12 },
             existing ? { color: existing.color } : null,
           ]}
@@ -168,8 +179,19 @@ export function EvidenceButton({
           ⚑
         </Text>
         {!compact ? (
-          <Text style={[styles.flagLabel, existing ? { color: existing.color } : null]}>
-            {existing ? "En preuve" : "Preuve"}
+          <Text
+            style={[
+              pill ? styles.pillLabel : styles.flagLabel,
+              existing ? { color: existing.color } : null,
+            ]}
+          >
+            {pill
+              ? existing
+                ? "Ajouté aux preuves"
+                : "Ajouter aux preuves"
+              : existing
+                ? "En preuve"
+                : "Preuve"}
           </Text>
         ) : null}
       </Pressable>
@@ -252,4 +274,20 @@ const styles = StyleSheet.create({
   },
   flagText: { color: colors.muted, fontSize: 15 },
   flagLabel: { color: colors.muted, fontSize: 11, fontWeight: "600" },
+  flagActive: { borderColor: "rgba(255,255,255,0.18)" },
+
+  /* Variante pleine largeur du profil : plus haute, plus lisible. */
+  pillBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 11,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+  },
+  pillFlag: { color: colors.muted, fontSize: 16 },
+  pillLabel: { color: colors.text, fontSize: 13, fontWeight: "700" },
 });

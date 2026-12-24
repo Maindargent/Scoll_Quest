@@ -56,7 +56,7 @@ export function Avatar({ source, label, size = 34, ring }: AvatarProps) {
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: "#ffffff", fontSize: size * 0.38, fontWeight: "700" }}>
+          <Text style={{ color: colors.text, fontSize: size * 0.38, fontWeight: "700" }}>
             {initials || "?"}
           </Text>
         </View>

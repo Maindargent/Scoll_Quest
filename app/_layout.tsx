@@ -1,15 +1,17 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { Stack, useNavigation, useRouter } from "expo-router";
+import { Stack, useNavigation, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StoreProvider } from "../src/data/store";
-import { HomeLogoButton } from "../src/components/HomeLogoButton";
+import { HomeLogoButton, HOME_LOGO_SIZE } from "../src/components/HomeLogoButton";
+import { BackToEvidenceButton } from "../src/components/BackToEvidenceButton";
 import { colors } from "../src/theme";
 
 /**
  * En-tête des écrans de la pile : le logo d'accueil, toujours en haut à
- * gauche, et le retour vers l'écran précédent quand il y en a un.
+ * gauche, à la même taille et au même bord gauche, et le retour vers l'écran
+ * précédent quand il y en a un.
  * (Poser headerLeft remplace le bouton retour natif : on le redessine.)
  */
 function HeaderLeftHome() {
@@ -19,7 +21,10 @@ function HeaderLeftHome() {
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <HomeLogoButton size={24} />
+      {/* Case de largeur fixe : le logo ne bouge jamais, même sans bouton Retour */}
+      <View style={{ width: HOME_LOGO_SIZE, alignItems: "flex-start" }}>
+        <HomeLogoButton />
+      </View>
       {canGoBack ? (
         <Pressable
           onPress={() => router.back()}
@@ -36,6 +41,14 @@ function HeaderLeftHome() {
   );
 }
 
+/** Côté droit des écrans de la pile : retour direct aux Preuves. */
+function HeaderRightEvidence() {
+  const pathname = usePathname();
+  /* Le profil porte déjà son propre bouton « Éditer » à droite */
+  if (pathname.startsWith("/profile")) return null;
+  return <BackToEvidenceButton />;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -48,13 +61,16 @@ export default function RootLayout() {
             headerTitleStyle: { fontWeight: "700" },
             /* Logo d'accueil en haut à gauche de tous les écrans de la pile */
             headerLeft: () => <HeaderLeftHome />,
+            headerRight: () => <HeaderRightEvidence />,
             contentStyle: { backgroundColor: colors.bg },
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="post/[id]" options={{ title: "Publication" }} />
           <Stack.Screen name="profile/[handle]" options={{ title: "" }} />
+          <Stack.Screen name="profile/[handle]/follow" options={{ title: "" }} />
           <Stack.Screen name="studio/post/[id]" options={{ title: "Éditer un post" }} />
+          <Stack.Screen name="studio/comment/[id]" options={{ title: "Commentaire" }} />
           <Stack.Screen name="studio/account/[id]" options={{ title: "Compte" }} />
           <Stack.Screen
             name="studio/investigation/[id]"

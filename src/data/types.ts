@@ -12,8 +12,22 @@ export type Account = {
   avatar: string;
   bio: string;
   link: string;
+  /** Nombre de départ affiché sur le profil (1 284, 4 86…). Le compteur réel
+   *  = ce nombre + les abonnements gagnés ou perdus pendant la partie. */
   followers: number;
   following: number;
+  /** Nombre de départ de `followers` et `following`, figé quand le compte est
+   *  entré dans l'app. Sert de point de comparaison pour compter les liens
+   *  ajoutés ou retirés en jeu. Complété par normalizeDatabase. */
+  baseFollowers?: number;
+  baseFollowing?: number;
+  /** Ids des comptes que ce compte suit. Ce graphe fait foi pour les listes
+   *  « abonnés » / « abonnements » affichées sur le profil, et pour le bouton
+   *  « Suivre », mais JAMAIS pour écraser le compteur de départ. */
+  followingIds: string[];
+  /** `followingIds` au moment où le compte est entré dans l'app : les liens
+   *  déjà là ne comptent pas comme des abonnés « gagnés en jeu ». */
+  baseFollowingIds?: string[];
   /** Compte privé : le profil demande "suivre" pour voir les posts */
   isPrivate: boolean;
   verified: boolean;
@@ -31,6 +45,10 @@ export type Post = {
   /** Lieu affiché sous le pseudo, facultatif */
   location: string;
   likes: number;
+  /** Comptes qui ont aimé ce post via l'app. Le compteur affiché est
+   *  likes + likedBy.length : likes garde la valeur de départ (seed ou
+   *  studio), likedBy porte chaque j'aime posé ou retiré en jeu. */
+  likedBy?: string[];
   /** Date de publication, ISO 8601 */
   date: string;
   /** Masque le post dans le feed tant que le joueur ne l'a pas trouvé */

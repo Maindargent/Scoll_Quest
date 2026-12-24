@@ -15,7 +15,7 @@ import { Avatar } from "../../../src/components/Avatar";
 import { Media } from "../../../src/components/Media";
 import { Button, Field, SectionTitle, EmptyState, Badge } from "../../../src/components/ui";
 import { colors, radius, spacing } from "../../../src/theme";
-import { dateTime, toDateInput } from "../../../src/format";
+import { dateTime, toDateInput, effectiveLikes } from "../../../src/format";
 import { POST_IMAGE_KEYS as IMAGE_KEYS } from "../../../src/data/images";
 import type { Comment, Post } from "../../../src/data/types";
 
@@ -67,6 +67,16 @@ export default function StudioPostScreen() {
     savePost(next);
     setDraft(next);
     setSaved(true);
+  };
+
+  /* Pose ou retire le like d'un compte sur ce post. Le total affiché est
+     `likes` (nombre de départ) + les comptes présents dans `likedBy`. */
+  const toggleLike = (accountId: string) => {
+    const current = draft.likedBy ?? [];
+    const next = current.includes(accountId)
+      ? current.filter((x) => x !== accountId)
+      : [...current, accountId];
+    patch({ likedBy: next });
   };
 
   const addImage = () => {
@@ -267,6 +277,33 @@ export default function StudioPostScreen() {
       </View>
       {saved ? <Text style={styles.savedText}>Enregistré.</Text> : null}
 
+      <SectionTitle>J'aime ({effectiveLikes(draft)})</SectionTitle>
+
+      {/* Total affiché = likes de départ (champ « J'aime » plus haut) + les
+          comptes qui aiment, listés ici. Un clic pose ou retire le like. */}
+      <Text style={styles.hint}>
+        {draft.likes} de départ + {draft.likedBy?.length ?? 0} posé
+        {(draft.likedBy?.length ?? 0) > 1 ? "s" : ""} par des comptes.
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md, marginTop: spacing.sm }}>
+        {db.accounts.map((a) => {
+          const liked = (draft.likedBy ?? []).includes(a.id);
+          return (
+            <Pressable
+              key={a.id}
+              onPress={() => toggleLike(a.id)}
+              style={[styles.chip, liked && styles.chipActive]}
+            >
+              <Avatar source={a.avatar ?? ""} label={a.displayName ?? "?"} size={22} />
+              <Text style={[styles.chipText, liked && { color: "#fff" }]} numberOfLines={1}>
+                {liked ? "♥ " : ""}
+                {a.handle}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
       <SectionTitle>Commentaires ({comments.length})</SectionTitle>
 
       {roots.length === 0 ? (
@@ -276,7 +313,10 @@ export default function StudioPostScreen() {
           const a = accountById(c.accountId);
           return (
             <View key={c.id} style={styles.commentBlock}>
-              <View style={styles.commentRow}>
+              <Pressable
+                style={styles.commentRow}
+                onPress={() => router.push(`/studio/comment/${c.id}`)}
+              >
                 <Avatar source={a?.avatar ?? ""} label={a?.displayName ?? "?"} size={28} />
                 <View style={{ flex: 1, marginLeft: spacing.sm }}>
                   <Text style={styles.commentText}>
@@ -288,11 +328,15 @@ export default function StudioPostScreen() {
                 <Pressable onPress={() => deleteComment(c.id)} hitSlop={8}>
                   <Text style={styles.deleteX}>✕</Text>
                 </Pressable>
-              </View>
+              </Pressable>
               {repliesOf(c.id).map((r) => {
                 const ra = accountById(r.accountId);
                 return (
-                  <View key={r.id} style={[styles.commentRow, { marginLeft: 34 }]}>
+                  <Pressable
+                    key={r.id}
+                    style={[styles.commentRow, { marginLeft: 34 }]}
+                    onPress={() => router.push(`/studio/comment/${r.id}`)}
+                  >
                     <Avatar source={ra?.avatar ?? ""} label={ra?.displayName ?? "?"} size={22} />
                     <View style={{ flex: 1, marginLeft: spacing.sm }}>
                       <Text style={styles.commentText}>
@@ -304,7 +348,7 @@ export default function StudioPostScreen() {
                     <Pressable onPress={() => deleteComment(r.id)} hitSlop={8}>
                       <Text style={styles.deleteX}>✕</Text>
                     </Pressable>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>

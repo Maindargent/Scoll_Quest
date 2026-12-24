@@ -24,8 +24,6 @@ import {
   type EvidenceKind,
 } from "../../src/data/types";
 
-type KindFilter = "all" | EvidenceKind;
-
 export default function EvidenceScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -38,18 +36,65 @@ export default function EvidenceScreen() {
     deleteEvidence,
   } = useStore();
 
-  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
-  const [colorFilter, setColorFilter] = useState<string | null>(null);
+  /* Filtres CUMULABLES : chaque groupe se combine avec les autres.
+     - plusieurs types (aucun coché = tous)
+     - plusieurs couleurs (aucune coché = toutes)
+     - un utilisateur : l'auteur du post, du commentaire, ou le profil visé */
+  const [kindFilters, setKindFilters] = useState<EvidenceKind[]>([]);
+  const [colorFilters, setColorFilters] = useState<string[]>([]);
+  const [userFilter, setUserFilter] = useState<string | null>(null);
   const [editing, setEditing] = useState<Evidence | null>(null);
+
+  const toggleKind = (k: EvidenceKind) =>
+    setKindFilters((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
+
+  const toggleColor = (value: string) =>
+    setColorFilters((cur) =>
+      cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value],
+    );
+
+  const hasFilters = kindFilters.length > 0 || colorFilters.length > 0 || userFilter !== null;
+
+  const resetFilters = () => {
+    setKindFilters([]);
+    setColorFilters([]);
+    setUserFilter(null);
+  };
+
+  const commentById = (id: string) => db.comments.find((c) => c.id === id);
+
+  /* Utilisateurs présents dans les preuves, pour la rangée de filtres */
+  const usersInEvidences = useMemo(() => {
+    const ids = new Set<string>();
+    db.evidences.forEach((e) => {
+      if (e.kind === "account") ids.add(e.refId);
+      else if (e.kind === "post") {
+        const p = db.posts.find((x) => x.id === e.refId);
+        if (p) ids.add(p.accountId);
+      } else {
+        const c = db.comments.find((x) => x.id === e.refId);
+        if (c) ids.add(c.accountId);
+      }
+    });
+    return [...ids]
+      .map((id) => db.accounts.find((a) => a.id === id))
+      .filter((a): a is NonNullable<typeof a> => !!a);
+  }, [db.evidences, db.accounts, db.posts, db.comments]);
 
   const evidences = useMemo(() => {
     return [...db.evidences]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .filter((e) => (kindFilter === "all" ? true : e.kind === kindFilter))
-      .filter((e) => (colorFilter ? e.color === colorFilter : true));
-  }, [db.evidences, kindFilter, colorFilter]);
-
-  const commentById = (id: string) => db.comments.find((c) => c.id === id);
+      .filter((e) => (kindFilters.length === 0 ? true : kindFilters.includes(e.kind)))
+      .filter((e) => (colorFilters.length === 0 ? true : colorFilters.includes(e.color)))
+      .filter((e) => {
+        if (!userFilter) return true;
+        if (e.kind === "account") return e.refId === userFilter;
+        if (e.kind === "post") {
+          return db.posts.find((p) => p.id === e.refId)?.accountId === userFilter;
+        }
+        return db.comments.find((c) => c.id === e.refId)?.accountId === userFilter;
+      });
+  }, [db.evidences, db.posts, db.comments, kindFilters, colorFilters, userFilter]);
 
   if (!ready) {
     return (
@@ -73,7 +118,13 @@ export default function EvidenceScreen() {
             style={styles.thumb}
           />
           <View style={{ flex: 1, marginLeft: spacing.sm }}>
-            <Text style={styles.subjectMeta}>@{author?.handle ?? "inconnu"}</Text>
+            <Text
+              style={styles.subjectMetaLink}
+              onPress={() => author && router.push(`/profile/${author.handle}`)}
+              suppressHighlighting
+            >
+              @{author?.handle ?? "inconnu"}
+            </Text>
             <Text style={styles.subjectText} numberOfLines={2}>
               {post.caption || "(sans légende)"}
             </Text>
@@ -89,9 +140,21 @@ export default function EvidenceScreen() {
       const author = accountById(c.accountId);
       return (
         <Pressable onPress={() => router.push(`/post/${c.postId}`)} style={styles.subject}>
-          <Avatar source={author?.avatar ?? ""} label={author?.displayName ?? "?"} size={34} />
+          <Pressable
+            onPress={() => author && router.push(`/profile/${author.handle}`)}
+            disabled={!author}
+            hitSlop={6}
+          >
+            <Avatar source={author?.avatar ?? ""} label={author?.displayName ?? "?"} size={34} />
+          </Pressable>
           <View style={{ flex: 1, marginLeft: spacing.sm }}>
-            <Text style={styles.subjectMeta}>@{author?.handle ?? "inconnu"}</Text>
+            <Text
+              style={styles.subjectMetaLink}
+              onPress={() => author && router.push(`/profile/${author.handle}`)}
+              suppressHighlighting
+            >
+              @{author?.handle ?? "inconnu"}
+            </Text>
             <Text style={styles.subjectText} numberOfLines={3}>
               {c.text}
             </Text>
@@ -128,7 +191,7 @@ export default function EvidenceScreen() {
         </View>
       </View>
 
-      {/* Filtres par type */}
+      {/* Filtres CUMULABLES : type + couleur + utilisateur se combinent */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -137,40 +200,79 @@ export default function EvidenceScreen() {
       >
         <FilterChip
           label="Tout"
-          active={kindFilter === "all"}
-          onPress={() => setKindFilter("all")}
+          active={!hasFilters}
+          onPress={resetFilters}
         />
         {EVIDENCE_KINDS.map((k) => (
           <FilterChip
             key={k.id}
             label={k.plural}
-            active={kindFilter === k.id}
-            onPress={() => setKindFilter(k.id)}
+            active={kindFilters.includes(k.id)}
+            onPress={() => toggleKind(k.id)}
           />
         ))}
       </ScrollView>
 
-      {/* Filtres par couleur */}
       <View style={styles.colorFilterRow}>
-        <Pressable
-          onPress={() => setColorFilter(null)}
-          style={[styles.allColors, colorFilter === null && styles.allColorsActive]}
-        >
-          <Text style={styles.allColorsText}>Toutes</Text>
-        </Pressable>
         {EVIDENCE_COLORS.map((c) => (
           <Pressable
             key={c.id}
-            onPress={() => setColorFilter(colorFilter === c.value ? null : c.value)}
+            onPress={() => toggleColor(c.value)}
             accessibilityLabel={c.label}
+            accessibilityState={{ selected: colorFilters.includes(c.value) }}
             style={[
               styles.colorDot,
               { backgroundColor: c.value },
-              colorFilter === c.value && styles.colorDotActive,
+              colorFilters.includes(c.value) && styles.colorDotActive,
             ]}
           />
         ))}
+        {colorFilters.length > 0 ? (
+          <Pressable onPress={() => setColorFilters([])} hitSlop={8}>
+            <Text style={styles.clearColors}>aucune couleur</Text>
+          </Pressable>
+        ) : null}
       </View>
+
+      {/* Filtre par utilisateur : le compte du post, du commentaire ou le profil visé */}
+      {usersInEvidences.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={styles.filterRow}
+        >
+          {usersInEvidences.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => setUserFilter(userFilter === a.id ? null : a.id)}
+              accessibilityLabel={`Filtrer sur @${a.handle}`}
+              style={[styles.userChip, userFilter === a.id && styles.userChipActive]}
+            >
+              <Avatar source={a.avatar} label={a.displayName} size={20} />
+              <Text
+                style={[
+                  styles.userChipText,
+                  userFilter === a.id && styles.userChipTextActive,
+                ]}
+              >
+                @{a.handle}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {hasFilters ? (
+        <View style={styles.resultRow}>
+          <Text style={styles.resultText}>
+            {evidences.length} résultat{evidences.length > 1 ? "s" : ""}
+          </Text>
+          <Pressable onPress={resetFilters} hitSlop={8}>
+            <Text style={styles.clearAll}>Effacer les filtres</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <FlatList
         data={evidences}
@@ -305,18 +407,37 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
+    flexWrap: "wrap",
   },
-  allColors: {
-    paddingHorizontal: 10,
+  colorDot: { width: 24, height: 24, borderRadius: 12 },
+  colorDotActive: { borderWidth: 2, borderColor: "#ffffff" },
+  clearColors: { color: colors.faint, fontSize: 11 },
+
+  userChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingLeft: 4,
+    paddingRight: 10,
     paddingVertical: 4,
     borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  allColorsActive: { borderColor: colors.accent },
-  allColorsText: { color: colors.muted, fontSize: 11 },
-  colorDot: { width: 24, height: 24, borderRadius: 12 },
-  colorDotActive: { borderWidth: 2, borderColor: "#ffffff" },
+  userChipActive: { borderColor: colors.accent, backgroundColor: "rgba(56,151,240,0.18)" },
+  userChipText: { color: colors.muted, fontSize: 11, fontWeight: "600" },
+  userChipTextActive: { color: colors.accent },
+
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  resultText: { color: colors.muted, fontSize: 11 },
+  clearAll: { color: colors.accent, fontSize: 11, fontWeight: "600" },
 
   card: {
     flexDirection: "row",
@@ -335,6 +456,13 @@ const styles = StyleSheet.create({
   subject: { flexDirection: "row", alignItems: "center" },
   thumb: { width: 54, height: 54, borderRadius: radius.sm },
   subjectMeta: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  /* Pseudo cliquable : il ouvre le profil du compte concerné */
+  subjectMetaLink: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    textDecorationLine: "underline",
+  },
   subjectText: { color: colors.text, fontSize: 13, lineHeight: 18, marginTop: 2 },
   missing: { color: colors.danger, fontSize: 12 },
 

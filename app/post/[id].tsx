@@ -20,15 +20,14 @@ import type { Comment } from "../../src/data/types";
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { postById, commentsOf, accountById, saveComment, db } = useStore();
+  const { postById, commentsOf, accountById, saveComment, db, actingAccountId, setActingAccountId } = useStore();
 
   const post = postById(id ?? "");
   const comments = useMemo(() => (post ? commentsOf(post.id) : []), [post, commentsOf]);
   const [draft, setDraft] = useState("");
-  const [asAccountId, setAsAccountId] = useState<string>(db.accounts[0]?.id ?? "");
-  /* La base arrive après le premier rendu : on retombe sur le premier compte
-     tant que l'état local est vide, sinon l'en-tête affiche « @— ». */
-  const effectiveAccountId = asAccountId || db.accounts[0]?.id || "";
+  /* L'acteur courant est global (partagé avec le feed et les profils) :
+     le composeur n'a plus son propre état local. */
+  const effectiveAccountId = actingAccountId || db.accounts[0]?.id || "";
 
   const author = post ? accountById(post.accountId) : undefined;
 
@@ -92,10 +91,21 @@ export default function PostScreen() {
             return (
               <View key={c.id} style={styles.commentBlock}>
                 <View style={styles.commentRow}>
-                  <Avatar source={cAuthor?.avatar ?? ""} label={cAuthor?.displayName ?? "?"} size={30} />
+                  <Pressable
+                    onPress={() => cAuthor && router.push(`/profile/${cAuthor.handle}`)}
+                    disabled={!cAuthor}
+                    hitSlop={6}
+                  >
+                    <Avatar source={cAuthor?.avatar ?? ""} label={cAuthor?.displayName ?? "?"} size={30} />
+                  </Pressable>
                   <View style={{ flex: 1, marginLeft: spacing.sm }}>
                     <Text style={styles.commentText}>
-                      <Text style={styles.commentHandle}>{cAuthor?.handle ?? "inconnu"} </Text>
+                      <Text
+                        style={styles.commentHandle}
+                        onPress={() => cAuthor && router.push(`/profile/${cAuthor.handle}`)}
+                      >
+                        {cAuthor?.handle ?? "inconnu"}{" "}
+                      </Text>
                       {c.text}
                     </Text>
                     <Text style={styles.commentMeta}>
@@ -108,14 +118,25 @@ export default function PostScreen() {
                   const rAuthor = accountById(r.accountId);
                   return (
                     <View key={r.id} style={[styles.commentRow, { marginLeft: 38 }]}>
-                      <Avatar
-                        source={rAuthor?.avatar ?? ""}
-                        label={rAuthor?.displayName ?? "?"}
-                        size={24}
-                      />
+                      <Pressable
+                        onPress={() => rAuthor && router.push(`/profile/${rAuthor.handle}`)}
+                        disabled={!rAuthor}
+                        hitSlop={6}
+                      >
+                        <Avatar
+                          source={rAuthor?.avatar ?? ""}
+                          label={rAuthor?.displayName ?? "?"}
+                          size={24}
+                        />
+                      </Pressable>
                       <View style={{ flex: 1, marginLeft: spacing.sm }}>
                         <Text style={styles.commentText}>
-                          <Text style={styles.commentHandle}>{rAuthor?.handle ?? "inconnu"} </Text>
+                          <Text
+                            style={styles.commentHandle}
+                            onPress={() => rAuthor && router.push(`/profile/${rAuthor.handle}`)}
+                          >
+                            {rAuthor?.handle ?? "inconnu"}{" "}
+                          </Text>
                           {r.text}
                         </Text>
                         <Text style={styles.commentMeta}>{dateTime(r.date)}</Text>
@@ -136,7 +157,7 @@ export default function PostScreen() {
             onPress={() => {
               const idx = db.accounts.findIndex((a) => a.id === effectiveAccountId);
               const next = db.accounts[(idx + 1) % db.accounts.length];
-              setAsAccountId(next.id);
+              setActingAccountId(next.id);
             }}
           >
             <Text style={styles.asLabel}>

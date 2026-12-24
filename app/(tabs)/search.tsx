@@ -7,6 +7,7 @@ import { Avatar } from "../../src/components/Avatar";
 import { Media } from "../../src/components/Media";
 import { Field, EmptyState, SectionTitle } from "../../src/components/ui";
 import { HomeLogoButton } from "../../src/components/HomeLogoButton";
+import { BackToEvidenceButton } from "../../src/components/BackToEvidenceButton";
 import { colors, spacing } from "../../src/theme";
 import { stripPunctuation } from "../../src/format";
 
@@ -43,8 +44,10 @@ export default function SearchScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top + spacing.sm }]}>
       <View style={styles.topBar}>
-        <HomeLogoButton size={24} />
+        <HomeLogoButton />
         <Text style={styles.topBarTitle}>Recherche</Text>
+        <View style={{ flex: 1 }} />
+        <BackToEvidenceButton compact />
       </View>
       <View style={styles.searchBar}>
         <Field
