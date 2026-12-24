@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useStore, blankPost } from "../../../src/data/store";
 import { Button, Field, SectionTitle, EmptyState, Badge } from "../../../src/components/ui";
 import { Media } from "../../../src/components/Media";
 import { colors, radius, spacing } from "../../../src/theme";
+import { shortDate, stripPunctuation } from "../../../src/format";
 import { POST_IMAGE_KEYS } from "../../../src/data/images";
 import type { Investigation } from "../../../src/data/types";
 
@@ -25,6 +26,8 @@ export default function StudioInvestigationScreen() {
   const [draft, setDraft] = useState<Investigation | null>(original ?? null);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pickQuery, setPickQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
     if (!draft && original) setDraft(original);
@@ -62,6 +65,43 @@ export default function StudioInvestigationScreen() {
     const post = blankPost(db.accounts[0]?.id ?? "", original.id);
     savePost(post);
     router.push(`/studio/post/${post.id}`);
+  };
+
+  /* Posts déjà rentrés dans la base et libres d'être rattachés : on écarte
+     ceux de cette enquête, le reste se filtre à la recherche. */
+  const pickNeedle = stripPunctuation(pickQuery.trim());
+  const candidates = db.posts
+    .filter((p) => p.investigationId !== original.id)
+    .filter((p) => {
+      if (!pickNeedle) return true;
+      const author = accountById(p.accountId);
+      const haystack = stripPunctuation(
+        `${p.caption} ${p.location} ${author?.handle ?? ""}`,
+      );
+      return haystack.includes(pickNeedle);
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const togglePick = (postId: string) => {
+    setPicked((prev) =>
+      prev.includes(postId) ? prev.filter((x) => x !== postId) : [...prev, postId],
+    );
+  };
+
+  const attachPicked = () => {
+    const ids = picked.filter((pid) => db.posts.some((p) => p.id === pid));
+    if (ids.length === 0) return;
+    /* Chaque post rejoint l'enquête : il reste ensuite modifiable dans son
+       propre écran (auteur, légende, images, commentaires, likes). */
+    for (const pid of ids) {
+      const post = db.posts.find((p) => p.id === pid);
+      if (!post) continue;
+      savePost({ ...post, investigationId: original.id });
+    }
+    setPicked([]);
+    setNotice(
+      `${ids.length} post${ids.length > 1 ? "s" : ""} ajouté${ids.length > 1 ? "s" : ""} à l'enquête.`,
+    );
   };
 
   const remove = () => {
@@ -185,6 +225,72 @@ export default function StudioInvestigationScreen() {
       </View>
       {notice ? <Text style={styles.savedText}>{notice}</Text> : null}
 
+      <SectionTitle>Reprendre des posts existants</SectionTitle>
+      <Text style={styles.pickHint}>
+        Coche les publications à rattacher à cette enquête. Elles quittent alors
+        leur enquête d'origine.
+      </Text>
+      <Field
+        placeholder="Rechercher un post : légende, lieu, pseudo…"
+        value={pickQuery}
+        onChangeText={setPickQuery}
+        autoCapitalize="none"
+        autoCorrect={false}
+        containerStyle={{ marginBottom: spacing.sm }}
+      />
+
+      {candidates.length === 0 ? (
+        <EmptyState
+          title="Aucun post à reprendre"
+          subtitle={
+            db.posts.length === 0
+              ? "Crée d'abord des posts dans l'onglet Posts du Studio."
+              : "Tous les posts sont déjà dans cette enquête, ou aucun ne correspond à la recherche."
+          }
+        />
+      ) : (
+        candidates.map((post) => {
+          const author = accountById(post.accountId);
+          const isPicked = picked.includes(post.id);
+          return (
+            <Pressable
+              key={post.id}
+              onPress={() => togglePick(post.id)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isPicked }}
+              style={[styles.pickRow, isPicked && styles.pickRowActive]}
+            >
+              <View style={[styles.checkBox, isPicked && styles.checkBoxOn]}>
+                {isPicked ? <Text style={styles.checkMark}>✓</Text> : null}
+              </View>
+              <Media
+                source={post.images[0] ?? ""}
+                fallbackLabel=""
+                style={{ width: 44, height: 44, borderRadius: radius.sm, marginHorizontal: spacing.sm }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.postCaption} numberOfLines={2}>
+                  {post.caption || "(sans légende)"}
+                </Text>
+                <Text style={styles.postMeta}>
+                  @{author?.handle ?? "compte supprimé"} · {shortDate(post.date)}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })
+      )}
+
+      {picked.length > 0 ? (
+        <View style={{ marginTop: spacing.sm }}>
+          <Button
+            label={`Ajouter ${picked.length} post${picked.length > 1 ? "s" : ""} à l'enquête`}
+            onPress={attachPicked}
+            fullWidth
+          />
+        </View>
+      ) : null}
+
       <View style={styles.actionsRow}>
         <Button label="Enregistrer" onPress={commit} />
         <Button
@@ -236,6 +342,29 @@ const styles = StyleSheet.create({
   postMeta: { color: colors.faint, fontSize: 11, marginTop: 4 },
   chevron: { color: colors.faint, fontSize: 20, paddingHorizontal: spacing.xs },
   addPostRow: { marginTop: spacing.sm },
+  pickHint: { color: colors.faint, fontSize: 11, marginBottom: spacing.sm, lineHeight: 16 },
+  pickRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  pickRowActive: { borderColor: colors.accent },
+  checkBox: {
+    width: 20,
+    height: 20,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.faint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkBoxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  checkMark: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
   actionsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg, flexWrap: "wrap" },
   savedText: { color: colors.success, fontSize: 12, marginTop: spacing.xs },
 });

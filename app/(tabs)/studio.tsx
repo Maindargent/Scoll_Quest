@@ -220,7 +220,6 @@ export default function StudioScreen() {
                     {item.images.length} image{item.images.length > 1 ? "s" : ""} ·{" "}
                     {commentCount} commentaire{commentCount > 1 ? "s" : ""}
                   </Text>
-                  {item.hidden ? <Badge text="masqué du feed" tone="danger" /> : null}
                 </View>
                 <Pressable
                   onPress={() => openCommentComposer(item.id)}

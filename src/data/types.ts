@@ -51,8 +51,6 @@ export type Post = {
   likedBy?: string[];
   /** Date de publication, ISO 8601 */
   date: string;
-  /** Masque le post dans le feed tant que le joueur ne l'a pas trouvé */
-  hidden: boolean;
 };
 
 export type Comment = {

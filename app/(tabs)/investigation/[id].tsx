@@ -26,7 +26,7 @@ export default function InvestigationScreen() {
   const posts = React.useMemo(
     () =>
       db.posts
-        .filter((p) => !p.hidden && p.investigationId === (id ?? ""))
+        .filter((p) => p.investigationId === (id ?? ""))
         .sort((a, b) => b.date.localeCompare(a.date)),
     [db.posts, id],
   );

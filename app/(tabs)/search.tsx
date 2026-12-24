@@ -30,7 +30,6 @@ export default function SearchScreen() {
   const posts = useMemo(() => {
     if (!needle) return [];
     return db.posts
-      .filter((p) => !p.hidden)
       .filter((p) => {
         const author = accountById(p.accountId);
         const haystack = stripPunctuation(

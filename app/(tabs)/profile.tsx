@@ -111,7 +111,7 @@ export default function PlayerProfileScreen() {
           <View style={styles.statsRow}>
             <Stat label="enquêtes" value={investigations} />
             <Stat label="preuves" value={evidences} />
-            <Stat label="posts lus" value={db.posts.filter((p) => !p.hidden).length} />
+            <Stat label="posts lus" value={db.posts.length} />
           </View>
 
           <View style={{ paddingHorizontal: spacing.lg }}>

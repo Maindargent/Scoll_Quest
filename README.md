@@ -89,7 +89,9 @@ Onglet **Studio** :
 1. **Comptes** → `+ Nouveau compte` : pseudo, nom, avatar, bio, lien, abonnés,
    badge vérifié, compte privé.
 2. **Posts** → `+ Nouveau post` : auteur, légende, lieu, likes, date de publication
-   (format `AAAA-MM-JJTHH:MM`), images, case « masquer du feed ».
+   (format `AAAA-MM-JJTHH:MM`), images. Pour rattacher des posts existants à
+   une enquête : ouvre l'enquête dans le Studio, la liste « Reprendre des posts
+   existants » permet de les chercher et de les sélectionner.
 3. Sous le post : ajoute des commentaires, avec l'auteur et la possibilité de
    répondre à un commentaire existant.
 4. **Voir en jeu** ouvre le post tel que le joueur le verra.
@@ -133,8 +135,7 @@ Onglet **Studio** → **Données**.
       "caption": "Quai 7, 4h12. #nuit",
       "location": "Quai 7, Le Havre",
       "likes": 342,
-      "date": "2026-03-12T04:20:00.000Z",
-      "hidden": false
+      "date": "2026-03-12T04:20:00.000Z"
     }
   ],
   "comments": [

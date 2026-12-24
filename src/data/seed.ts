@@ -225,7 +225,6 @@ const BASE_POSTS: Post[] = [
     location: "Hangar B",
     likes: 97,
     date: "2026-03-11T22:05:00.000Z",
-    hidden: false,
   },
   {
     id: "p_quai",
@@ -237,7 +236,6 @@ const BASE_POSTS: Post[] = [
     location: "Quai 7, Le Havre",
     likes: 342,
     date: "2026-03-12T04:20:00.000Z",
-    hidden: false,
   },
   {
     id: "p_last",
@@ -249,7 +247,6 @@ const BASE_POSTS: Post[] = [
     location: "Rue des Docks",
     likes: 156,
     date: "2026-03-12T19:55:00.000Z",
-    hidden: false,
   },
   {
     id: "p_lantern",
@@ -261,7 +258,6 @@ const BASE_POSTS: Post[] = [
     location: "Bassin du Roy",
     likes: 203,
     date: "2026-03-13T05:02:00.000Z",
-    hidden: false,
   },
   {
     id: "p_toit",
@@ -273,7 +269,6 @@ const BASE_POSTS: Post[] = [
     location: "Rue des Docks",
     likes: 1204,
     date: "2026-03-13T19:48:00.000Z",
-    hidden: false,
   },
   {
     id: "p_notepad",
@@ -285,7 +280,6 @@ const BASE_POSTS: Post[] = [
     location: "",
     likes: 611,
     date: "2026-03-13T12:15:00.000Z",
-    hidden: false,
   },
   {
     id: "p_nautile",
@@ -297,7 +291,6 @@ const BASE_POSTS: Post[] = [
     location: "Le Nautilus",
     likes: 431,
     date: "2026-03-13T14:40:00.000Z",
-    hidden: false,
   },
   {
     id: "p_lucas_tour",
@@ -309,7 +302,6 @@ const BASE_POSTS: Post[] = [
     location: "Tour des dockers",
     likes: 88,
     date: "2026-03-13T23:41:00.000Z",
-    hidden: false,
   },
   {
     id: "p_invite",
@@ -321,7 +313,6 @@ const BASE_POSTS: Post[] = [
     location: "Le Nautilus",
     likes: 389,
     date: "2026-03-13T21:10:00.000Z",
-    hidden: false,
   },
   {
     id: "p_jetty",
@@ -333,7 +324,6 @@ const BASE_POSTS: Post[] = [
     location: "Quai 7",
     likes: 927,
     date: "2026-03-14T07:12:00.000Z",
-    hidden: false,
   },
   {
     id: "p_backpack",
@@ -345,7 +335,6 @@ const BASE_POSTS: Post[] = [
     location: "Digue sud",
     likes: 745,
     date: "2026-03-14T08:30:00.000Z",
-    hidden: false,
   },
   {
     id: "p_hangar",
@@ -357,7 +346,6 @@ const BASE_POSTS: Post[] = [
     location: "Hangar B",
     likes: 218,
     date: "2026-03-14T10:05:00.000Z",
-    hidden: false,
   },
   {
     id: "p_kovac",
@@ -369,7 +357,6 @@ const BASE_POSTS: Post[] = [
     location: "",
     likes: 1180,
     date: "2026-03-14T16:50:00.000Z",
-    hidden: false,
   },
   {
     id: "p_phone",
@@ -381,7 +368,6 @@ const BASE_POSTS: Post[] = [
     location: "",
     likes: 1502,
     date: "2026-03-14T18:20:00.000Z",
-    hidden: false,
   },
   {
     id: "p_poster",
@@ -393,7 +379,6 @@ const BASE_POSTS: Post[] = [
     location: "Rue des Docks",
     likes: 640,
     date: "2026-03-15T09:45:00.000Z",
-    hidden: false,
   },
 
   /* --- Deuxième vague : le 15 et le 16 mars, après les affiches --- */
@@ -407,7 +392,6 @@ const BASE_POSTS: Post[] = [
     location: "Bureau du port, quai 7",
     likes: 1382,
     date: "2026-03-15T11:20:00.000Z",
-    hidden: false,
   },
   {
     id: "p_gants",
@@ -419,7 +403,6 @@ const BASE_POSTS: Post[] = [
     location: "Digue sud",
     likes: 512,
     date: "2026-03-15T13:05:00.000Z",
-    hidden: false,
   },
   {
     id: "p_pontoon",
@@ -431,7 +414,6 @@ const BASE_POSTS: Post[] = [
     location: "Ponton nord",
     likes: 264,
     date: "2026-03-15T16:40:00.000Z",
-    hidden: false,
   },
   {
     id: "p_voiture",
@@ -443,7 +425,6 @@ const BASE_POSTS: Post[] = [
     location: "Hangar B",
     likes: 894,
     date: "2026-03-15T23:58:00.000Z",
-    hidden: false,
   },
   {
     id: "p_facture",
@@ -455,7 +436,6 @@ const BASE_POSTS: Post[] = [
     location: "Hangar B",
     likes: 1106,
     date: "2026-03-16T00:12:00.000Z",
-    hidden: false,
   },
   {
     id: "p_barc",
@@ -467,7 +447,6 @@ const BASE_POSTS: Post[] = [
     location: "Le Nautilus",
     likes: 318,
     date: "2026-03-16T09:30:00.000Z",
-    hidden: false,
   },
   {
     id: "p_badge",
@@ -479,7 +458,6 @@ const BASE_POSTS: Post[] = [
     location: "",
     likes: 1337,
     date: "2026-03-16T10:15:00.000Z",
-    hidden: false,
   },
   {
     id: "p_escalier",
@@ -491,7 +469,6 @@ const BASE_POSTS: Post[] = [
     location: "Le Nautilus",
     likes: 726,
     date: "2026-03-16T12:45:00.000Z",
-    hidden: false,
   },
   {
     id: "p_appel",
@@ -503,7 +480,6 @@ const BASE_POSTS: Post[] = [
     location: "Rue des Docks",
     likes: 2098,
     date: "2026-03-16T18:20:00.000Z",
-    hidden: false,
   },
   {
     id: "p_appelatemoin",
@@ -515,7 +491,6 @@ const BASE_POSTS: Post[] = [
     location: "",
     likes: 1671,
     date: "2026-03-16T21:05:00.000Z",
-    hidden: false,
   },
 ];
 
@@ -535,7 +510,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Capitainerie",
     likes: 1043,
     date: "2026-03-17T08:10:00.000Z",
-    hidden: false,
   },
   {
     id: "p_projecteur",
@@ -547,7 +521,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Hangar B, 3e étage",
     likes: 876,
     date: "2026-03-17T09:25:00.000Z",
-    hidden: false,
   },
   {
     id: "p_barriere",
@@ -559,7 +532,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Entrée du quai 7",
     likes: 1290,
     date: "2026-03-17T10:40:00.000Z",
-    hidden: false,
   },
   {
     id: "p_reflet",
@@ -571,7 +543,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Bassin du Roy",
     likes: 655,
     date: "2026-03-17T12:05:00.000Z",
-    hidden: false,
   },
   {
     id: "p_heures",
@@ -583,7 +554,6 @@ const EXTRA_POSTS: Post[] = [
     location: "",
     likes: 733,
     date: "2026-03-17T13:30:00.000Z",
-    hidden: false,
   },
   {
     id: "p_coursive",
@@ -595,7 +565,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Coursive des toits",
     likes: 941,
     date: "2026-03-17T15:15:00.000Z",
-    hidden: false,
   },
   {
     id: "p_serie",
@@ -607,7 +576,6 @@ const EXTRA_POSTS: Post[] = [
     location: "",
     likes: 1874,
     date: "2026-03-17T16:50:00.000Z",
-    hidden: false,
   },
   {
     id: "p_gilet",
@@ -619,7 +587,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Vestiaire des dockers",
     likes: 812,
     date: "2026-03-17T18:20:00.000Z",
-    hidden: false,
   },
   {
     id: "p_aube",
@@ -631,7 +598,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Quai 7",
     likes: 1421,
     date: "2026-03-17T20:05:00.000Z",
-    hidden: false,
   },
   {
     id: "p_cahier",
@@ -643,7 +609,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Hangar B, bureau du fond",
     likes: 1109,
     date: "2026-03-17T21:40:00.000Z",
-    hidden: false,
   },
 
   /* --- Sofia --- */
@@ -657,7 +622,6 @@ const EXTRA_POSTS: Post[] = [
     location: "",
     likes: 1622,
     date: "2026-03-17T09:05:00.000Z",
-    hidden: false,
   },
   {
     id: "p_porte_arriere",
@@ -669,7 +633,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Le Nautilus",
     likes: 918,
     date: "2026-03-17T10:30:00.000Z",
-    hidden: false,
   },
   {
     id: "p_digue",
@@ -681,7 +644,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Digue sud",
     likes: 1042,
     date: "2026-03-17T11:55:00.000Z",
-    hidden: false,
   },
   {
     id: "p_chaine",
@@ -693,7 +655,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Ponton nord",
     likes: 1753,
     date: "2026-03-17T13:15:00.000Z",
-    hidden: false,
   },
   {
     id: "p_gilet_sofa",
@@ -705,7 +666,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Capitainerie",
     likes: 1908,
     date: "2026-03-17T14:45:00.000Z",
-    hidden: false,
   },
   {
     id: "p_communique",
@@ -717,7 +677,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Le Nautilus",
     likes: 764,
     date: "2026-03-17T16:10:00.000Z",
-    hidden: false,
   },
   {
     id: "p_lycee",
@@ -729,7 +688,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Lycée des Docks",
     likes: 1355,
     date: "2026-03-17T17:35:00.000Z",
-    hidden: false,
   },
   {
     id: "p_aucun_badge",
@@ -741,7 +699,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Capitainerie",
     likes: 1511,
     date: "2026-03-17T18:50:00.000Z",
-    hidden: false,
   },
   {
     id: "p_fenetre_sofa",
@@ -753,7 +710,6 @@ const EXTRA_POSTS: Post[] = [
     location: "Ponton nord",
     likes: 2016,
     date: "2026-03-17T20:15:00.000Z",
-    hidden: false,
   },
   {
     id: "p_contusion",
@@ -765,7 +721,6 @@ const EXTRA_POSTS: Post[] = [
     location: "",
     likes: 1489,
     date: "2026-03-17T21:30:00.000Z",
-    hidden: false,
   },
 ];
 

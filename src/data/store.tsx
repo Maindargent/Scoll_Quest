@@ -36,7 +36,6 @@ type Action =
   | { type: "post/delete"; id: string }
   | { type: "comment/upsert"; comment: Comment }
   | { type: "comment/delete"; id: string }
-  | { type: "post/toggleHidden"; id: string }
   | { type: "post/toggleLike"; postId: string; accountId: string }
   | { type: "follow/toggle"; accountId: string; targetId: string }
   | { type: "demo/apply"; pack: DemoPack }
@@ -224,14 +223,6 @@ function reducer(state: Database, action: Action): Database {
       return { ...state, accounts, posts, comments };
     }
 
-    case "post/toggleHidden":
-      return {
-        ...state,
-        posts: state.posts.map((p) =>
-          p.id === action.id ? { ...p, hidden: !p.hidden } : p,
-        ),
-      };
-
     /* J'aime en jeu : le compte de départ (seed/studio) reste intact, la
        liste likedBy porte l'état réel. Le même compte relançant l'action
        retire son like. */
@@ -351,7 +342,6 @@ type StoreValue = {
   deletePost: (id: string) => void;
   saveComment: (c: Comment) => void;
   deleteComment: (id: string) => void;
-  toggleHidden: (id: string) => void;
   saveInvestigation: (i: Investigation) => void;
   deleteInvestigation: (id: string) => void;
   selectInvestigation: (id: string | null) => void;
@@ -403,11 +393,12 @@ export function normalizeDatabase(input: Database): Database {
        l'import ne doit pas être lu comme un abonné perdu pendant la partie. */
     baseFollowingIds: cleanIds(a.id, a.baseFollowingIds ?? a.followingIds),
   }));
-  const posts = (input.posts ?? []).map((p) => ({
-    ...p,
-    investigationId: p.investigationId ?? "",
-    hidden: p.hidden ?? false,
-  }));
+  const posts = (input.posts ?? []).map((p) => {
+    /* Le masquage d'un post n'existe plus : une ancienne base qui en porte
+       encore le champ est simplement lue sans lui. */
+    const { hidden: _hidden, ...rest } = p as Post & { hidden?: boolean };
+    return { ...rest, investigationId: rest.investigationId ?? "" };
+  });
 
   const hasOrphans = posts.some((p) => !p.investigationId);
   const hasFallback = investigations.some((i) => i.id === DEFAULT_INVESTIGATION_ID);
@@ -507,7 +498,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       : undefined;
 
     const currentFeed = db.posts
-      .filter((p) => !p.hidden)
       .filter((p) =>
         currentInvestigation ? p.investigationId === currentInvestigation.id : true,
       )
@@ -532,7 +522,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           .filter((p) => p.accountId === accountId)
           .sort((a, b) => b.date.localeCompare(a.date)),
       feed: db.posts
-        .filter((p) => !p.hidden)
         .sort((a, b) => b.date.localeCompare(a.date)),
 
       investigationById,
@@ -611,7 +600,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deletePost: (id) => dispatch({ type: "post/delete", id }),
       saveComment: (comment) => dispatch({ type: "comment/upsert", comment }),
       deleteComment: (id) => dispatch({ type: "comment/delete", id }),
-      toggleHidden: (id) => dispatch({ type: "post/toggleHidden", id }),
       saveInvestigation: (investigation) =>
         dispatch({ type: "investigation/upsert", investigation }),
       deleteInvestigation: (id) => dispatch({ type: "investigation/delete", id }),
@@ -666,7 +654,6 @@ export function blankPost(accountId: string, investigationId = ""): Post {
     location: "",
     likes: 0,
     date: new Date().toISOString(),
-    hidden: false,
   };
 }
 

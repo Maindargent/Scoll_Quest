@@ -13,7 +13,7 @@ import { useStore } from "../../../src/data/store";
 import { blankComment } from "../../../src/data/store";
 import { Avatar } from "../../../src/components/Avatar";
 import { Media } from "../../../src/components/Media";
-import { Button, Field, SectionTitle, EmptyState, Badge } from "../../../src/components/ui";
+import { Button, Field, SectionTitle, EmptyState } from "../../../src/components/ui";
 import { colors, radius, spacing } from "../../../src/theme";
 import { dateTime, toDateInput, effectiveLikes } from "../../../src/format";
 import { POST_IMAGE_KEYS as IMAGE_KEYS } from "../../../src/data/images";
@@ -211,14 +211,6 @@ export default function StudioPostScreen() {
           hint="AAAA-MM-JJTHH:MM"
         />
       </View>
-
-      <Pressable
-        onPress={() => patch({ hidden: !draft.hidden })}
-        style={styles.toggleRow}
-      >
-        <Text style={styles.toggleLabel}>Masquer ce post du feed du joueur</Text>
-        <Badge text={draft.hidden ? "masqué" : "visible"} tone={draft.hidden ? "danger" : "accent"} />
-      </Pressable>
 
       <SectionTitle>Images ({draft.images.length}/10)</SectionTitle>
 
@@ -431,18 +423,6 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.accent },
   chipText: { color: colors.muted, fontSize: 12, fontWeight: "600" },
-
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
-  toggleLabel: { color: colors.text, fontSize: 13, flex: 1 },
 
   imageGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
   imageCell: { width: 96 },
