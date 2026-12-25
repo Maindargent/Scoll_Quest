@@ -14,6 +14,7 @@ import { Avatar } from "../../src/components/Avatar";
 import { Media } from "../../src/components/Media";
 import { EvidencePicker, EvidenceButton } from "../../src/components/EvidencePicker";
 import { HomeLogoButton } from "../../src/components/HomeLogoButton";
+import { BoardView } from "../../src/components/BoardView";
 import { Badge, EmptyState } from "../../src/components/ui";
 import { colors, radius, spacing } from "../../src/theme";
 import { dateTime } from "../../src/format";
@@ -44,6 +45,9 @@ export default function EvidenceScreen() {
   const [colorFilters, setColorFilters] = useState<string[]>([]);
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [editing, setEditing] = useState<Evidence | null>(null);
+  /* Deux vues du même écran : la liste des preuves, ou le tableau où on les
+     dispose et les relie. */
+  const [tab, setTab] = useState<"list" | "board">("list");
 
   const toggleKind = (k: EvidenceKind) =>
     setKindFilters((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
@@ -191,6 +195,30 @@ export default function EvidenceScreen() {
         </View>
       </View>
 
+      {/* Deux vues : la liste des preuves, ou le tableau où on les dispose */}
+      <View style={styles.tabsRow}>
+        <Pressable
+          onPress={() => setTab("list")}
+          style={[styles.tabBtn, tab === "list" && styles.tabBtnActive]}
+        >
+          <Text style={[styles.tabText, tab === "list" && styles.tabTextActive]}>
+            Liste
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setTab("board")}
+          style={[styles.tabBtn, tab === "board" && styles.tabBtnActive]}
+        >
+          <Text style={[styles.tabText, tab === "board" && styles.tabTextActive]}>
+            Tableau
+          </Text>
+        </Pressable>
+      </View>
+
+      {tab === "board" ? (
+        <BoardView />
+      ) : (
+        <>
       {/* Filtres CUMULABLES : type + couleur + utilisateur se combinent */}
       <ScrollView
         horizontal
@@ -349,6 +377,8 @@ export default function EvidenceScreen() {
           onClose={() => setEditing(null)}
         />
       ) : null}
+        </>
+      )}
     </View>
   );
 }
@@ -380,6 +410,21 @@ const styles = StyleSheet.create({
   loading: { color: colors.muted, fontSize: 14 },
 
   header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  tabsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  tabBtn: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+  },
+  tabBtnActive: { backgroundColor: colors.accent },
+  tabText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
+  tabTextActive: { color: colors.bg },
   title: { color: colors.text, fontSize: 24, fontWeight: "800" },
   subtitle: { color: colors.muted, fontSize: 12, marginTop: 2 },
 

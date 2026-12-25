@@ -10,6 +10,7 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   Account,
+  Board,
   Comment,
   Database,
   Evidence,
@@ -17,7 +18,7 @@ import type {
   PlayerProfile,
   Post,
 } from "./types";
-import { DEFAULT_PLAYER, EMPTY_DATABASE, newId } from "./types";
+import { DEFAULT_PLAYER, EMPTY_BOARD, EMPTY_DATABASE, newId } from "./types";
 import { DEMO_PACK, SEED_DATABASE, type DemoPack } from "./seed";
 import { likedByIds } from "../format";
 
@@ -46,6 +47,7 @@ type Action =
   | { type: "evidence/add"; evidence: Evidence }
   | { type: "evidence/update"; evidence: Evidence }
   | { type: "evidence/delete"; id: string }
+  | { type: "board/set"; board: Board }
   | { type: "player/save"; player: PlayerProfile }
   | { type: "reset"; keepSeed: boolean };
 
@@ -279,8 +281,28 @@ function reducer(state: Database, action: Action): Database {
         ),
       };
 
-    case "evidence/delete":
-      return { ...state, evidences: state.evidences.filter((e) => e.id !== action.id) };
+    case "evidence/delete": {
+      /* Retirer une preuve retire aussi sa pièce du tableau, ses fils et
+         ses notes : sinon le tableau garderait des fantômes injoignables. */
+      const board = state.board ?? EMPTY_BOARD;
+      const gone = board.items.filter((it) => it.evidenceId === action.id).map((it) => it.id);
+      return {
+        ...state,
+        evidences: state.evidences.filter((e) => e.id !== action.id),
+        board: gone.length
+          ? {
+              ...board,
+              items: board.items.filter((it) => it.evidenceId !== action.id),
+              links: board.links.filter(
+                (l) => !gone.includes(l.fromItemId) && !gone.includes(l.toItemId),
+              ),
+            }
+          : board,
+      };
+    }
+
+    case "board/set":
+      return { ...state, board: action.board };
 
     case "player/save":
       return { ...state, player: action.player };
@@ -351,6 +373,8 @@ type StoreValue = {
   addEvidence: (e: Evidence) => void;
   updateEvidence: (e: Evidence) => void;
   deleteEvidence: (id: string) => void;
+  /** Remplace tout le tableau des preuves (pièces, fils, notes) */
+  setBoard: (b: Board) => void;
   savePlayer: (p: PlayerProfile) => void;
   /* Données */
   replaceDatabase: (db: Database) => void;
@@ -430,12 +454,29 @@ export function normalizeDatabase(input: Database): Database {
       ]
     : investigations;
 
+  const evidences = input.evidences ?? [];
+  /* Le tableau ne garde que des pièces dont la preuve existe encore, et des
+     fils dont les deux bouts sont présents : une base abîmée ne laisse pas
+     de fils pendants. */
+  const rawBoard = input.board;
+  const knownEvidence = new Set(evidences.map((e) => e.id));
+  const boardItems = (rawBoard?.items ?? []).filter((it) => knownEvidence.has(it.evidenceId));
+  const itemIds = new Set(boardItems.map((it) => it.id));
+  const board = {
+    items: boardItems,
+    links: (rawBoard?.links ?? []).filter(
+      (l) => itemIds.has(l.fromItemId) && itemIds.has(l.toItemId),
+    ),
+    notes: rawBoard?.notes ?? [],
+  };
+
   return {
     ...EMPTY_DATABASE,
     ...input,
     accounts: cleanAccounts,
     investigations: nextInvestigations,
-    evidences: input.evidences ?? [],
+    evidences,
+    board,
     player: input.player ?? DEFAULT_PLAYER,
     currentInvestigationId: input.currentInvestigationId ?? null,
     posts: posts.map((p) => ({
@@ -620,6 +661,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addEvidence: (evidence) => dispatch({ type: "evidence/add", evidence }),
       updateEvidence: (evidence) => dispatch({ type: "evidence/update", evidence }),
       deleteEvidence: (id) => dispatch({ type: "evidence/delete", id }),
+      setBoard: (board) => dispatch({ type: "board/set", board }),
       savePlayer: (player) => dispatch({ type: "player/save", player }),
 
       replaceDatabase: (next) => dispatch({ type: "load", db: normalizeDatabase(next) }),

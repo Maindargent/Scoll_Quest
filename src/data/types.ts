@@ -97,6 +97,70 @@ export type Evidence = {
   createdAt: string;
 };
 
+/* ------------------------------------------------------------------ */
+/*  Le tableau des preuves                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Une pièce posée sur le tableau : elle pointe vers une Evidence et retient
+ * sa place sur le canvas (coordonnées en unités de tableau, avant zoom).
+ * La note libre qu'on peut lui coller vit ici plutôt que sur l'Evidence :
+ * c'est une annotation de tableau, pas un commentaire de la pièce.
+ */
+export type BoardItem = {
+  id: string;
+  /** Id de l'Evidence représentée */
+  evidenceId: string;
+  x: number;
+  y: number;
+  /** Note libre affichée sous la pièce, vide si aucune */
+  note: string;
+};
+
+/**
+ * Un fil entre deux pièces du tableau. `color` est une valeur hexadécimale
+ * choisie par le joueur, `label` un mot d'explication facultatif.
+ */
+export type BoardLink = {
+  id: string;
+  fromItemId: string;
+  toItemId: string;
+  color: string;
+  label: string;
+};
+
+/**
+ * Une note libre posée sur le tableau, indépendante des pièces : un post-it
+ * à une place donnée.
+ */
+export type BoardNote = {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+};
+
+/** L'état complet du tableau : pièces posées, fils, notes libres. */
+export type Board = {
+  items: BoardItem[];
+  links: BoardLink[];
+  notes: BoardNote[];
+};
+
+export const EMPTY_BOARD: Board = { items: [], links: [], notes: [] };
+
+/** Palette proposée pour les fils et les notes du tableau. */
+export const BOARD_COLORS: { id: string; value: string; label: string }[] = [
+  { id: "rouge", value: "#ef4444", label: "Rouge" },
+  { id: "orange", value: "#f59e0b", label: "Orange" },
+  { id: "jaune", value: "#eab308", label: "Jaune" },
+  { id: "vert", value: "#22c55e", label: "Vert" },
+  { id: "bleu", value: "#3b82f6", label: "Bleu" },
+  { id: "violet", value: "#a855f7", label: "Violet" },
+  { id: "blanc", value: "#e5e7eb", label: "Blanc" },
+];
+
 /** Le profil du joueur, tel qu'il apparaît dans l'onglet Profil. */
 export type PlayerProfile = {
   name: string;
@@ -114,6 +178,8 @@ export type Database = {
   comments: Comment[];
   investigations: Investigation[];
   evidences: Evidence[];
+  /** Tableau des preuves : pièces posées, fils, notes */
+  board?: Board;
   player: PlayerProfile;
   /** Enquête sélectionnée par le joueur, null s'il est sur l'accueil */
   currentInvestigationId: string | null;
@@ -134,6 +200,7 @@ export const EMPTY_DATABASE: Database = {
   comments: [],
   investigations: [],
   evidences: [],
+  board: EMPTY_BOARD,
   player: DEFAULT_PLAYER,
   currentInvestigationId: null,
 };
